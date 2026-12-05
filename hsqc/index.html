@@ -1,0 +1,1232 @@
+<title>Auto_hostile HSQC sonifier</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="ah-core.css">
+<style>
+/* Shared look comes from ah-core.css (Auto_hostile engine). Layout: one column, scopes first, controls under each scope. */
+h2{font-size:1.1rem;font-weight:600;margin:0 0 2px}
+h3{font-size:.95rem;margin:12px 0 6px}
+.sub{max-width:64ch}
+.grp>p{margin:0 0 10px;color:var(--mute);font-size:.95rem;max-width:68ch}
+#playbox{margin:4px 0 6px}#playbox .bar{margin-top:8px}#playbox .status{margin:4px 0 0}
+#hs{height:min(520px,calc(100vw * 1.05));touch-action:manipulation;cursor:pointer}
+#sc{height:230px}#sc.round{height:min(480px,calc(100vw - 32px))}
+#pae,#pam{height:130px}#pap{height:auto;aspect-ratio:1/1;max-height:340px}
+button,.file{font:inherit;font-weight:500;background:var(--btn);color:var(--btnink);border:0;border-radius:4px;padding:8px 14px;cursor:pointer;min-height:38px}
+button.alt,.file{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.sm{padding:3px 10px;min-height:30px}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,.file:focus-within,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+select,input[type=number]{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px 8px;min-height:36px}
+input[type=range]{width:100%;accent-color:var(--acc);margin:4px 0 0}
+.status{color:var(--mute);margin:0 0 10px;min-height:1.4em}
+.opt{margin:0 0 16px}
+.opt:last-child{margin-bottom:0}
+.opt h3{margin:0 0 2px;font-size:1rem}
+.opt p{margin:0 0 8px;color:var(--mute);font-size:.92rem;max-width:68ch}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;max-width:100%;flex-wrap:wrap}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.seg span{display:block;padding:8px 14px;color:var(--ink);min-height:38px}
+.seg input:checked+span{background:var(--btn);color:var(--btnink)}
+.seg input:focus-visible+span{outline:2px solid var(--acc);outline-offset:-2px}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline}
+.row output{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:500}
+.row input{grid-column:1/-1}
+.note{border-left:3px solid var(--line);padding:2px 0 2px 10px;margin:8px 0 0;color:var(--mute);font-size:.92rem;max-width:68ch}
+.note b{color:var(--ink)}
+.readout{font-variant-numeric:tabular-nums;min-height:1.5em;margin:6px 0 0;color:var(--ink)}
+details.pmap{border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin:10px 0 0}
+details summary{cursor:pointer;font-weight:600}
+.tw{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:.95rem}
+th,td{text-align:right;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:500}
+.pag{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:14px}
+@media (max-width:720px){.pag{grid-template-columns:minmax(0,1fr)}}
+.pard{font-variant-numeric:tabular-nums}
+.params{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 16px;margin-top:10px}
+.params label{display:grid;gap:2px;color:var(--mute);font-size:.9rem}
+.params input{width:100%}
+.err{color:var(--acc);font-weight:500}
+</style>
+<main>
+<p class="brand">Auto_hostile</p>
+<h1>HSQC sonifier</h1>
+<p class="sub">Turn a 2D ¹H–¹⁵N HSQC into sound from its raw FIDs. Each peak becomes one tone: the pitch is its ¹H shift, and the loudness follows the ¹⁵N signal that the ¹H signal carries from one t₁ increment to the next. <b>Click or tap a peak on the spectrum to choose which peaks you hear.</b></p>
+
+<section class="grp" aria-labelledby="h-data">
+<h2 id="h-data">Spectrum</h2>
+<p id="dstat" class="status" aria-live="polite">Loading the ubiquitin data…</p>
+<canvas id="hs" role="img" aria-label="HSQC spectrum with picked peaks. Tap a peak to add it to or remove it from the sound."></canvas>
+<div id="playbox">
+<div class="bar"><button id="play" disabled>Play</button><button id="stopb" class="alt" disabled>Stop</button><label class="chk"><input type="checkbox" id="loop" checked>Loop</label><button id="dl" class="alt" disabled>Save WAV</button><button id="dlf" class="alt" disabled>Save FLAC</button></div>
+<div class="row"><label for="seek">Position</label><output id="time">0.0 / 0.0 s</output><input type="range" id="seek" min="0" max="1000" value="0" disabled></div>
+<p id="amsg" class="status" aria-live="polite"></p>
+</div>
+<p id="hsread" class="readout" aria-live="polite">Click or tap a peak to hear it or silence it. Ringed peaks are sounding.</p>
+<div class="bar"><span class="chk" id="l-pick">Choose</span><div class="seg" role="radiogroup" aria-labelledby="l-pick"><label><input type="radio" name="pick" value="peaks" checked><span>Peaks</span></label><label><input type="radio" name="pick" value="bands"><span>¹H bands</span></label></div></div>
+<div class="bar">
+<span id="peakbtns" class="bar" style="margin:0"><button id="six" class="alt">Six separated peaks</button><button id="all" class="alt">All peaks</button><button id="none" class="alt">Clear</button></span>
+<span id="bandbtns" class="bar" style="margin:0" hidden><button id="bwhole" class="alt">Whole amide region</button><button id="bclear" class="alt">Clear bands</button></span>
+<span class="chk" style="margin-left:auto" id="selc"></span>
+</div>
+<div class="opt" style="margin-top:8px"><div class="row"><label for="thr">Peak threshold (percent of the tallest peak)</label><output id="thro" for="thr"></output><input type="range" id="thr" min="2" max="30" step="0.5" value="6"></div></div>
+<details class="pmap"><summary>Your own data (Varian fid)</summary>
+<p class="sub" style="margin-top:8px">Pick the <b>fid</b> file and, if you have it, the <b>procpar</b> file from the same .fid folder (select both at once). It must be an echo / anti-echo ¹⁵N-HSQC: two FIDs per t₁ increment, the echo first. Check the parameters below, then press Process. Only the ubiquitin set has been tested.</p>
+<div class="bar"><label class="file">Choose fid and procpar<input type="file" id="fileIn" multiple></label><button id="reproc" class="alt">Process with these parameters</button></div>
+<div class="params" id="params"></div>
+<p id="perr" class="err" role="alert"></p>
+</details>
+</section>
+
+<section class="grp" aria-labelledby="h-opt">
+<h2 id="h-opt">How the data become sound</h2>
+<p>Each choice changes what is kept from the real experiment. The ¹H tones always run at their true audio frequencies.</p>
+<div class="opt"><h3 id="l-sep">Separate the peaks, or hear them as recorded</h3>
+<p>Separated: each peak is cut out of the 2D data in both ¹H and ¹⁵N, so every tone is one peak alone, without noise. Together: nothing is cut in ¹⁵N, so each tone holds everything at its ¹H pitch, the way the spectrometer records it. Peaks in the same ¹H column interfere, and the noise stays in.</p>
+<div class="seg" role="radiogroup" aria-labelledby="l-sep"><label><input type="radio" name="sep" value="sep" checked><span>Separated</span></label><label><input type="radio" name="sep" value="tog"><span>Together, as recorded</span></label></div>
+<p class="note" id="togn" hidden></p></div>
+<div class="opt" id="phaseopt"><h3 id="l-phase">Starting phase of the tones</h3>
+<p>In a real FID every signal starts in phase at t₂ = 0, so all tones begin together as one short burst. Random phases spread the starts out and avoid that burst.</p>
+<div class="seg" role="radiogroup" aria-labelledby="l-phase"><label><input type="radio" name="phase" value="same" checked><span>All the same</span></label><label><input type="radio" name="phase" value="random"><span>Random</span></label></div></div>
+<div class="opt"><h3 id="l-str">¹⁵N evolution stretch</h3>
+<p>The whole t₁ record lasts 78 ms in the lab. Stretching it makes the ¹⁵N wobble slow enough to hear. Nothing else is slowed.</p>
+<div class="row"><label for="str">Stretch factor</label><output id="stro" for="str"></output><input type="range" id="str" min="0" max="6.9078" step="0.005" value="5.958"></div>
+<div class="bar"><button class="alt sm" id="s1">Real time</button><button class="alt sm" id="s5">5 s</button><button class="alt sm" id="s10">10 s</button><button class="alt sm" id="s30">30 s</button><button class="alt sm" id="s60">60 s</button></div></div>
+<div class="opt"><h3 id="l-dec">¹H decay</h3>
+<p>Steady: each tone keeps its pitch and only its loudness changes. Decays: every t₁ increment re-excites the tones, and each ringing decays like a real FID at lab speed. The ringing repeats once per increment, so the stretch sets how far apart they are.</p>
+<div class="seg" role="radiogroup" aria-labelledby="l-dec"><label><input type="radio" name="decay" value="off" checked><span>Steady tones</span></label><label><input type="radio" name="decay" value="on"><span>Decays like an FID</span></label></div>
+<div class="row" id="t2row" hidden style="margin-top:8px"><label for="t2">¹H decay time T₂*</label><output id="t2o" for="t2"></output><input type="range" id="t2" min="5" max="150" step="1" value="40"></div>
+<p class="note" id="t2n" hidden>The amide lines in this data are about 7 to 8 Hz wide, which gives T₂* of about 40 ms. Real lines differ from peak to peak; here one value is used for all tones.</p></div>
+<div class="opt"><label class="chk"><input type="checkbox" id="wt" checked>Weight tones by peak height (off: all tones equally loud)</label></div>
+<p id="onote" class="readout" aria-live="polite"></p>
+</section>
+
+<section class="grp" aria-labelledby="h-view">
+<h2 id="h-view">Look at the sound</h2>
+<div class="bar" style="margin-top:0"><label class="chk">View <select id="scv"><option value="4">Spectrogram (whole clip)</option><option value="0">Straight</option><option value="1">Radial</option><option value="2">Octave spiral</option><option value="3">Circular spectrogram</option></select></label>
+<label class="chk">Frequencies <select id="rng"><option value="tones">Around the tones</option><option value="full">20 Hz to the top</option></select></label>
+<label class="chk" id="sctl" hidden>One turn <input type="range" id="sct" min="0.25" max="8" step="0.001" value="1.875" style="width:140px" aria-describedby="sco"> <output id="sco" for="sct"></output></label></div>
+<canvas id="sc" role="img" aria-label="Spectrum of the sound"></canvas>
+<p id="scd" class="sub" style="margin-top:8px"></p>
+<details id="pa" class="pmap"><summary>Pulse and shape: the loudness rhythm and the shape of the oscillation</summary>
+<p id="pard" class="sub pard" style="margin-top:8px">Press Play, or pick a clip, to analyse it.</p>
+<div class="bar"><button id="palock" class="alt" disabled>Lock the spectrogram turn to this period</button><label class="chk"><input type="checkbox" id="pafol">Keep it locked</label></div>
+<div class="pag"><div><h3>Loudness, 10 s ending at the position</h3><canvas id="pae" role="img" aria-label="Loudness over the 10 seconds before the playhead"></canvas>
+<h3>Pulse rates (per second)</h3><canvas id="pam" role="img" aria-label="How often the loudness rises and falls"></canvas>
+<p class="sub">Peaks show how often the loudness rises and falls. A tone whose ¹⁵N wobble is f Hz swells and fades about 2f times per second, because loudness ignores the sign of the cosine.</p></div>
+<div><h3>Phase portrait</h3><canvas id="pap" role="img" aria-label="Phase portrait: the signal against itself a quarter period earlier"></canvas>
+<p class="sub">The signal against itself a quarter period earlier. A thin loop is a steady tone, a ring that swells and shrinks is pulsing, a tangle is a chord of many tones.</p></div></div>
+</details>
+</section>
+
+<section class="grp" aria-labelledby="h-tab">
+<h2 id="h-tab">Tones in the sound</h2>
+<p>The same information as the circles on the spectrum. The wobble is how fast the ¹⁵N cosine runs after the stretch.</p>
+<div class="tw"><table><thead><tr><th>#</th><th>δH ppm</th><th>δN ppm</th><th>Pitch Hz</th><th>Wobble Hz</th><th>Height</th></tr></thead><tbody id="ptab"></tbody></table></div>
+</section>
+
+<section class="grp" aria-labelledby="h-how">
+<h2 id="h-how">What is real and what is chosen</h2>
+<p><b>From the data:</b> the ¹H pitch, the ¹⁵N shift of every peak (through the wobble rate), and each peak's own ¹⁵N evolution, read from the real FIDs by isolating that peak in the 2D spectrum. Overlapping peaks are separated this way, as far as their ¹H and ¹⁵N windows allow.</p>
+<p><b>¹H bands:</b> everything recorded inside the chosen ¹H ranges is heard together: peaks, side chains, the space between peaks and the noise. With steady tones, every ¹H point in a band (3.9 Hz apart) is a tone whose size follows the recorded spectrum at that point, increment by increment, with random phases. With the ¹H decay on, you hear the recorded FIDs filtered to the bands.</p>
+<p><b>Together, as recorded:</b> with steady tones, each tone follows the plain reading of the ¹H line at its pitch in every increment. With the ¹H decay on, the page replays the recorded FIDs themselves, keeping only the ¹H windows around the chosen pitches; their decay, line shapes, overlaps and noise are the real ones, and only their spacing in time and the pitch zero are chosen.</p>
+<p><b>Chosen by you or by me:</b> the stretch, the starting phase, and the ¹H decay. The pitch zero is set at the water line (4.70 ppm). The pulse-and-shape numbers describe the sound, not the sample.</p>
+<p><b>Simplifications:</b> the ¹⁵N T₂ decay and the line shape come straight from the data, but peaks closer than the filter windows (about 0.09 ppm in ¹H, 1.6 ppm in ¹⁵N) share some signal. The one ¹H decay time used for all tones is an average.</p>
+</section>
+</main>
+<script>/* HSQC -> sound: processing core (no DOM). Runs in the browser and in Node (for testing).
+ *
+ * Pipeline (same as the Python used for the delivered WAV files):
+ *   Varian fid (echo / anti-echo pairs)  ->  complex FID per t1 increment, phased
+ *   t2 FT (sine^2 window)  ->  t1 FT  ->  2D spectrum;  peaks picked on an auto-phased absorption spectrum
+ *   per peak: mask a small window in 1H and 15N, go back to t1 with 8x finer spacing -> its own 15N evolution
+ *   audio: tone at the 1H pitch, loudness following that evolution, 15N time stretched by the user's factor
+ */
+(function (root) {
+  'use strict';
+  const TWO_PI = 2 * Math.PI;
+  const GAMMA_N_OVER_H = 0.101329118;
+  const OVS = 8; // t1 oversampling for the isolated curves
+
+  // ---------- FFT (radix 2, numpy sign convention: forward = exp(-i...), inverse scaled by 1/n) ----------
+  const plans = {};
+  function plan(n) {
+    if (plans[n]) return plans[n];
+    const bits = Math.round(Math.log2(n));
+    if (1 << bits !== n) throw new Error('FFT size must be a power of two: ' + n);
+    const rev = new Uint32Array(n);
+    for (let i = 1; i < n; i++) rev[i] = (rev[i >> 1] >> 1) | ((i & 1) << (bits - 1));
+    const c = new Float64Array(n / 2), s = new Float64Array(n / 2);
+    for (let k = 0; k < n / 2; k++) { c[k] = Math.cos(TWO_PI * k / n); s[k] = Math.sin(TWO_PI * k / n); }
+    return (plans[n] = { rev, c, s });
+  }
+  function fft(re, im, inverse) {
+    const n = re.length, p = plan(n), rev = p.rev;
+    for (let i = 0; i < n; i++) {
+      const j = rev[i];
+      if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+    }
+    const sg = inverse ? 1 : -1;
+    for (let size = 2; size <= n; size <<= 1) {
+      const half = size >> 1, step = n / size;
+      for (let i = 0; i < n; i += size) {
+        for (let j = 0, k = 0; j < half; j++, k += step) {
+          const wr = p.c[k], wi = sg * p.s[k];
+          const a = i + j, b = a + half;
+          const xr = re[b] * wr - im[b] * wi, xi = re[b] * wi + im[b] * wr;
+          re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+        }
+      }
+    }
+    if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+  }
+
+  // ---------- Varian files ----------
+  function parseVarianFid(buf) {
+    if (buf.byteLength < 60) throw new Error('this is not a Varian fid file (it is too short). Choose the file called fid inside the .fid folder.');
+    const dv = new DataView(buf);
+    const nblocks = dv.getInt32(0), ntraces = dv.getInt32(4), np = dv.getInt32(8), ebytes = dv.getInt32(12);
+    const stat = dv.getInt16(26), nbhd = dv.getInt32(28); // header: 6 x int32, int16 version, int16 status, int32 block headers
+    if (buf.byteLength < 60 || nblocks < 1 || np < 2 || (np & 1) || ntraces < 1 || 32 + nblocks * dv.getInt32(20) !== buf.byteLength)
+      throw new Error('this is not a Varian fid file (its header does not match its size). Choose the file called fid inside the .fid folder.');
+    if (nbhd !== 1) throw new Error('Unsupported Varian fid: ' + nbhd + ' block headers per block.');
+    const isFloat = (stat & 0x8) !== 0, is32 = (stat & 0x4) !== 0;
+    const bytes = isFloat || is32 ? 4 : 2;
+    if (bytes !== ebytes) throw new Error('Unsupported fid number format.');
+    const ntr = nblocks * ntraces, nc = np / 2;
+    const re = new Float64Array(ntr * nc), im = new Float64Array(ntr * nc);
+    let off = 32;
+    for (let b = 0; b < nblocks; b++) {
+      off += 28; // block header
+      for (let t = 0; t < ntraces; t++) {
+        const o = (b * ntraces + t) * nc;
+        for (let i = 0; i < nc; i++) {
+          let r, q;
+          if (isFloat) { r = dv.getFloat32(off, false); q = dv.getFloat32(off + 4, false); off += 8; }
+          else if (is32) { r = dv.getInt32(off, false); q = dv.getInt32(off + 4, false); off += 8; }
+          else { r = dv.getInt16(off, false); q = dv.getInt16(off + 2, false); off += 4; }
+          re[o + i] = r; im[o + i] = q;
+        }
+      }
+    }
+    return { ntr, nc, re, im };
+  }
+
+  function parseProcpar(text) {
+    const lines = text.split('\n'), out = {};
+    for (let i = 0; i + 1 < lines.length; i++) {
+      const m = /^([A-Za-z_][A-Za-z0-9_]*) (\d+) (\d+) /.exec(lines[i]);
+      if (!m) continue;
+      const name = m[1], basic = +m[3];
+      const vals = lines[i + 1].trim().split(/\s+/);
+      if (basic === 1 || basic === 7 || basic === 5 || basic === 3) {
+        out[name] = vals.slice(1).map(Number);
+      } else {
+        out[name] = [lines[i + 1].replace(/^\s*\d+\s*/, '').replace(/^"|"$/g, '')];
+      }
+    }
+    return out;
+  }
+
+  // parameters from procpar (for the user's own data); all editable in the app
+  function paramsFromProcpar(pp) {
+    const g = (k) => (pp[k] && pp[k].length ? pp[k][0] : NaN);
+    const SW2 = g('sw'), SW1 = g('sw1'), OBS_H = g('sfrq');
+    const OBS_N = OBS_H * GAMMA_N_OVER_H;
+    const car = (sw, rfl, rfp, obs) => (sw / 2 - rfl + rfp) / obs;
+    return {
+      SW2, SW1, OBS_H, OBS_N, NT1: g('ni'), NT2: g('np') / 2,
+      CAR_H: car(SW2, g('rfl'), g('rfp'), OBS_H),
+      CAR_N: car(SW1, g('rfl1'), g('rfp1'), OBS_N),
+    };
+  }
+
+  // ---------- small helpers ----------
+  const sin2win = (n, N) => { const s = Math.sin(Math.PI * (0.5 + 0.5 * n / N)); return s * s; };
+  const taper = (x, h) => (Math.abs(x) < h ? 0.5 * (1 + Math.cos(Math.PI * x / h)) : 0);
+
+  // ---------- load: raw FIDs -> phased complex FID Z (NT1 x NT2) and its t2 transforms ----------
+  function prepare(raw, P) {
+    const { NT1, NT2, SW2, OBS_H, CAR_H } = P;
+    if (raw.ntr !== 2 * NT1 || raw.nc !== NT2) throw new Error('Expected ' + 2 * NT1 + ' FIDs of ' + NT2 + ' complex points (echo / anti-echo pairs), got ' + raw.ntr + ' of ' + raw.nc + '.');
+    // s1 = conj(anti-echo), s2 = conj(echo): conventions found against the authors' processed spectrum
+    const s1r = new Float64Array(NT1 * NT2), s1i = new Float64Array(NT1 * NT2), s2r = new Float64Array(NT1 * NT2), s2i = new Float64Array(NT1 * NT2);
+    for (let n = 0; n < NT1; n++) for (let t = 0; t < NT2; t++) {
+      const e = (2 * n) * NT2 + t, a = (2 * n + 1) * NT2 + t, o = n * NT2 + t;
+      s2r[o] = raw.re[e]; s2i[o] = -raw.im[e]; s1r[o] = raw.re[a]; s1i[o] = -raw.im[a];
+    }
+    // ppm axis of an unshifted NT2-point FFT, amide band
+    const inBand = new Uint8Array(NT2);
+    for (let k = 0; k < NT2; k++) {
+      const fr = (k < NT2 / 2 ? k : k - NT2) * SW2 / NT2;
+      const ppm = CAR_H + fr / OBS_H;
+      inBand[k] = ppm > 6.0 && ppm < 10.5 ? 1 : 0;
+    }
+    const rowFFT = (xr, xi, n) => { const r = xr.slice(n * NT2, (n + 1) * NT2), q = xi.slice(n * NT2, (n + 1) * NT2); fft(r, q, false); return [r, q]; };
+    // kappa from the first three increments
+    let numR = 0, numI = 0, den = 0;
+    for (let n = 0; n < 3; n++) {
+      const [a, b] = rowFFT(s1r, s1i, n), [c, d] = rowFFT(s2r, s2i, n);
+      for (let k = 0; k < NT2; k++) if (inBand[k]) {
+        // S1 * conj(S2)
+        numR += a[k] * c[k] + b[k] * d[k]; numI += b[k] * c[k] - a[k] * d[k];
+        den += c[k] * c[k] + d[k] * d[k];
+      }
+    }
+    const kr = numR / den, ki = numI / den;
+    // C0 = (s1 + k s2)/2 for the first increment, zero-order 1H phase from the band sum of its spectrum
+    const c0r = new Float64Array(NT2), c0i = new Float64Array(NT2);
+    for (let t = 0; t < NT2; t++) {
+      c0r[t] = 0.5 * (s1r[t] + kr * s2r[t] - ki * s2i[t]);
+      c0i[t] = 0.5 * (s1i[t] + kr * s2i[t] + ki * s2r[t]);
+    }
+    fft(c0r, c0i, false);
+    let sr = 0, si = 0;
+    for (let k = 0; k < NT2; k++) if (inBand[k]) { sr += c0r[k]; si += c0i[k]; }
+    const phi0 = -Math.atan2(si, sr), cph = Math.cos(phi0), sph = Math.sin(phi0);
+
+    // C = (s1 + k s2)/2 * e^{i phi0}, S = (s1 - k s2)/(2i) * e^{i phi0}
+    const NH = 1024, w2 = new Float64Array(NT2);
+    for (let t = 0; t < NT2; t++) w2[t] = sin2win(t, NT2);
+    const FCr = new Float64Array(NT1 * NH), FCi = new Float64Array(NT1 * NH), FSr = new Float64Array(NT1 * NH), FSi = new Float64Array(NT1 * NH);
+    const Zr = new Float64Array(NT1 * NT2), Zi = new Float64Array(NT1 * NT2), Cr = new Float64Array(NT1 * NT2), Ci = new Float64Array(NT1 * NT2);
+    const cr = new Float64Array(NH), ci = new Float64Array(NH), qr = new Float64Array(NH), qi = new Float64Array(NH);
+    for (let n = 0; n < NT1; n++) {
+      cr.fill(0); ci.fill(0); qr.fill(0); qi.fill(0);
+      for (let t = 0; t < NT2; t++) {
+        const o = n * NT2 + t;
+        const ks2r = kr * s2r[o] - ki * s2i[o], ks2i = kr * s2i[o] + ki * s2r[o];
+        // C
+        let xr = 0.5 * (s1r[o] + ks2r), xi = 0.5 * (s1i[o] + ks2i);
+        let yr = xr * cph - xi * sph, yi = xr * sph + xi * cph;
+        Cr[o] = yr; Ci[o] = yi;
+        let f = (t === 0 ? 0.5 : 1) * w2[t];
+        cr[t] = yr * f; ci[t] = yi * f;
+        // S = (s1 - k s2)/(2i): dividing by i multiplies by -i
+        xr = 0.5 * (s1r[o] - ks2r); xi = 0.5 * (s1i[o] - ks2i);
+        const tr = xi, ti = -xr; // (xr + i xi)/i = xi - i xr
+        yr = tr * cph - ti * sph; yi = tr * sph + ti * cph;
+        qr[t] = yr * f; qi[t] = yi * f;
+        // Z = s1 e^{i phi0} (= C + iS)
+        Zr[o] = s1r[o] * cph - s1i[o] * sph; Zi[o] = s1r[o] * sph + s1i[o] * cph;
+      }
+      fft(cr, ci, false); fft(qr, qi, false);
+      for (let k = 0; k < NH; k++) { // fftshift
+        const dst = n * NH + ((k + NH / 2) % NH);
+        FCr[dst] = cr[k]; FCi[dst] = ci[k]; FSr[dst] = qr[k]; FSi[dst] = qi[k];
+      }
+    }
+    // GZ = FC + i FS
+    const GZr = new Float64Array(NT1 * NH), GZi = new Float64Array(NT1 * NH);
+    for (let i = 0; i < GZr.length; i++) { GZr[i] = FCr[i] - FSi[i]; GZi[i] = FCi[i] + FSr[i]; }
+    return { P, NH, kr, ki, phi0, Zr, Zi, Cr, Ci, FCr, FCi, FSr, FSi, GZr, GZi };
+  }
+
+  // ---------- 2D spectrum, auto phasing, peak picking ----------
+  function axes(P) {
+    const NH = 1024, NN = 512;
+    const ppmH = new Float64Array(NH), ppmN = new Float64Array(NN);
+    for (let k = 0; k < NH; k++) ppmH[k] = P.CAR_H + (k - NH / 2) * P.SW2 / NH / P.OBS_H;
+    for (let k = 0; k < NN; k++) ppmN[k] = P.CAR_N + (k - NN / 2) * P.SW1 / NN / P.OBS_N;
+    return { ppmH, ppmN, NH, NN };
+  }
+
+  function spectrum2D(D, opts) {
+    opts = opts || {};
+    const P = D.P, { ppmH, ppmN, NH, NN } = axes(P), NT1 = P.NT1;
+    const hLo = opts.hLo != null ? opts.hLo : 6.0, hHi = opts.hHi != null ? opts.hHi : 10.4;
+    const nLo = opts.nLo != null ? opts.nLo : 104.0, nHi = opts.nHi != null ? opts.nHi : 132.0;
+    const hCols = [], nRows = [];
+    for (let j = 0; j < NH; j++) if (ppmH[j] >= hLo && ppmH[j] <= hHi) hCols.push(j);
+    for (let i = 0; i < NN; i++) if (ppmN[i] >= nLo && ppmN[i] <= nHi) nRows.push(i);
+    const nh = hCols.length, nn = nRows.length;
+    const w1 = new Float64Array(NT1);
+    for (let n = 0; n < NT1; n++) w1[n] = sin2win(n, NT1);
+    const u = new Float64Array(NN); // position in the 15N window, 0..1
+    for (let i = 0; i < NN; i++) u[i] = (i + 0.0) / NN;
+    // absorb(q): hypercomplex combination at 1H phase q, t1 window, FFT (zero-filled to 512), fftshift; subset only
+    const br = new Float64Array(NN), bi = new Float64Array(NN);
+    function absorb(q) {
+      const cq = Math.cos(q), sq = Math.sin(q);
+      const outR = new Float64Array(nn * nh), outI = new Float64Array(nn * nh);
+      for (let jj = 0; jj < nh; jj++) {
+        const h = hCols[jj];
+        br.fill(0); bi.fill(0);
+        for (let n = 0; n < NT1; n++) {
+          const o = n * NH + h;
+          br[n] = (D.FCr[o] * cq - D.FCi[o] * sq) * w1[n];
+          bi[n] = (D.FSr[o] * cq - D.FSi[o] * sq) * w1[n];
+        }
+        fft(br, bi, false);
+        for (let ii = 0; ii < nn; ii++) {
+          const r = nRows[ii], src = (r + NN / 2) % NN; // fftshift: shifted index r <- unshifted (r + NN/2) % NN
+          outR[ii * nh + jj] = br[src]; outI[ii * nh + jj] = bi[src];
+        }
+      }
+      return { re: outR, im: outI };
+    }
+    // grid search: 1H quadrature phase qd, then (p0, p1) in the 15N dimension; p0 solved analytically
+    const uSub = new Float64Array(nn);
+    for (let ii = 0; ii < nn; ii++) uSub[ii] = u[nRows[ii]];
+    // note: u here follows the shifted axis: shifted row r has f1 = (r - NN/2) * SW1/NN, u = (f1 + SW1/2)/SW1 = r / NN
+    let best = null;
+    for (let qd = -60; qd <= 60; qd += 10) {
+      const A = absorb(qd * Math.PI / 180);
+      let mx = 0;
+      for (let i = 0; i < A.re.length; i++) { const m = Math.hypot(A.re[i], A.im[i]); if (m > mx) mx = m; }
+      const sv = [], su = [];
+      for (let ii = 0; ii < nn; ii++) for (let jj = 0; jj < nh; jj++) {
+        const o = ii * nh + jj;
+        if (Math.hypot(A.re[o], A.im[o]) > 0.15 * mx) { sv.push(o); su.push(uSub[ii]); }
+      }
+      for (let p1 = -360; p1 <= 360; p1 += 10) {
+        let wr = 0, wi = 0;
+        for (let k = 0; k < sv.length; k++) {
+          const a = p1 * Math.PI / 180 * su[k], c = Math.cos(a), s = Math.sin(a), o = sv[k];
+          wr += A.re[o] * c - A.im[o] * s; wi += A.re[o] * s + A.im[o] * c;
+        }
+        const score = Math.hypot(wr, wi);
+        if (!best || score > best.score) best = { score, qd, p1, p0: -Math.atan2(wi, wr) * 180 / Math.PI, A };
+      }
+      if (best && best.qd !== qd) { /* keep only the best A */ }
+    }
+    const A = best.A, M = new Float32Array(nn * nh);
+    let mx = -Infinity;
+    for (let ii = 0; ii < nn; ii++) for (let jj = 0; jj < nh; jj++) {
+      const o = ii * nh + jj, ang = (best.p0 + best.p1 * uSub[ii]) * Math.PI / 180;
+      const v = A.re[o] * Math.cos(ang) - A.im[o] * Math.sin(ang);
+      M[o] = v; if (v > mx) mx = v;
+    }
+    for (let i = 0; i < M.length; i++) M[i] /= mx;
+    const Hs = hCols.map((j) => ppmH[j]), Ns = nRows.map((i) => ppmN[i]);
+    return { M, nh, nn, Hs, Ns, qd: best.qd, p0: ((best.p0 % 360) + 360) % 360, p1: best.p1 };
+  }
+
+  function pickPeaks(spec, thr, hl) {
+    thr = thr == null ? 0.06 : thr;
+    const { M, nh, nn, Hs, Ns } = spec, out = [];
+    const rh = 5, rn = 2; // maximum filter 5 (15N) x 11 (1H)
+    for (let i = 0; i < nn; i++) for (let j = 0; j < nh; j++) {
+      const v = M[i * nh + j];
+      if (!(v > thr)) continue;
+      let isMax = true;
+      for (let a = Math.max(0, i - rn); a <= Math.min(nn - 1, i + rn) && isMax; a++)
+        for (let b = Math.max(0, j - rh); b <= Math.min(nh - 1, j + rh); b++)
+          if (M[a * nh + b] > v) { isMax = false; break; }
+      if (isMax) out.push({ H: Hs[j], N: Ns[i], h: v });
+    }
+    void hl;
+    return out;
+  }
+
+  // ---------- the 15N evolution of every peak ----------
+  function makeExtractor(D) {
+    const P = D.P, { ppmH, ppmN, NH, NN } = axes(P), NT1 = P.NT1;
+    // Q = fftshift(FFT_t1(GZ, 512)) : (NN rows, NH cols)
+    const Qr = new Float64Array(NN * NH), Qi = new Float64Array(NN * NH);
+    const br = new Float64Array(NN), bi = new Float64Array(NN);
+    for (let h = 0; h < NH; h++) {
+      br.fill(0); bi.fill(0);
+      for (let n = 0; n < NT1; n++) { br[n] = D.GZr[n * NH + h]; bi[n] = D.GZi[n * NH + h]; }
+      fft(br, bi, false);
+      for (let k = 0; k < NN; k++) { const r = (k + NN / 2) % NN; Qr[r * NH + h] = br[k]; Qi[r * NH + h] = bi[k]; }
+    }
+    const Vp_r = new Float64Array(NN * OVS), Vp_i = new Float64Array(NN * OVS);
+    function extract(Hk, Nk, hh, hn) {
+      hh = hh || 0.045; hn = hn || 0.80;
+      const cols = [], wts = [];
+      for (let h = 0; h < NH; h++) { const w = taper(ppmH[h] - Hk, hh); if (w > 0) { cols.push(h); wts.push(w); } }
+      const vr = new Float64Array(NN), vi = new Float64Array(NN);
+      for (let r = 0; r < NN; r++) {
+        const wn = taper(ppmN[r] - Nk, hn);
+        if (wn === 0) continue;
+        let sr = 0, si = 0;
+        for (let c = 0; c < cols.length; c++) { sr += Qr[r * NH + cols[c]] * wts[c]; si += Qi[r * NH + cols[c]] * wts[c]; }
+        vr[r] = sr * wn; vi[r] = si * wn;
+      }
+      // V = ifftshift(v): V[k] = v[(k + NN/2) % NN]; positive freqs first, negative last
+      Vp_r.fill(0); Vp_i.fill(0);
+      const half = NN / 2;
+      for (let k = 0; k < half; k++) { const s = (k + half) % NN; Vp_r[k] = vr[s]; Vp_i[k] = vi[s]; }
+      for (let k = half; k < NN; k++) { const s = (k + half) % NN; Vp_r[NN * OVS - NN + k] = vr[s]; Vp_i[NN * OVS - NN + k] = vi[s]; }
+      fft(Vp_r, Vp_i, true);
+      const n8 = NT1 * OVS, ar = new Float64Array(n8), ai = new Float64Array(n8);
+      for (let i = 0; i < n8; i++) { ar[i] = Vp_r[i]; ai[i] = Vp_i[i]; }
+      return { ar, ai };
+    }
+    return extract;
+  }
+
+  // curves for all peaks: c(t1) = Re[a e^{-i arg a(0)}]/|a(0)|, amplitudes relative to the tallest
+  function peakCurves(D, peaks) {
+    const P = D.P, extract = makeExtractor(D), n8 = P.NT1 * OVS;
+    const curves = [], a0 = [];
+    for (const pk of peaks) {
+      const { ar, ai } = extract(pk.H, pk.N);
+      const m0 = Math.hypot(ar[0], ai[0]), ph = -Math.atan2(ai[0], ar[0]), cp = Math.cos(ph), sp = Math.sin(ph);
+      const c = new Float64Array(n8);
+      for (let i = 0; i < n8; i++) c[i] = (ar[i] * cp - ai[i] * sp) / m0;
+      curves.push(c); a0.push(m0);
+    }
+    const mx = Math.max.apply(null, a0);
+    return { curves, amps: a0.map((v) => v / mx) };
+  }
+
+  // six well separated backbone peaks with spread out wobble rates (as in the delivered 6-peak file)
+  function pickSix(peaks, carN) {
+    const iso = [];
+    peaks.forEach((p, k) => {
+      let crowded = false;
+      for (let j = 0; j < peaks.length; j++) if (j !== k && Math.abs(peaks[j].H - p.H) < 0.10 && Math.abs(peaks[j].N - p.N) < 1.5) { crowded = true; break; }
+      const nh2 = p.N > 109.5 && p.N < 113.5 && p.H < 7.8;
+      if (p.h > 0.15 && !crowded && !nh2) iso.push(k);
+    });
+    const sel = [];
+    for (const tgt of [1.5, 4.0, 6.5, 9.0, 11.5, 14.0]) {
+      const c = iso.filter((k) => !sel.includes(k) && sel.every((j) => Math.abs(peaks[k].H - peaks[j].H) > 0.25));
+      if (!c.length) continue;
+      c.sort((a, b) => Math.abs(Math.abs(peaks[a].N - carN) - tgt) - Math.abs(Math.abs(peaks[b].N - carN) - tgt));
+      sel.push(c[0]);
+    }
+    sel.sort((a, b) => Math.abs(peaks[a].N - carN) - Math.abs(peaks[b].N - carN));
+    return sel;
+  }
+
+  // ---------- audio ----------
+  function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+  function envAt(c8, pos) { // cubic (Catmull-Rom) interpolation of the 8x oversampled curve, pos in samples of c8
+    const n = c8.length;
+    if (pos <= 0) return c8[0];
+    if (pos >= n - 1) return c8[n - 1];
+    const i = Math.floor(pos), f = pos - i;
+    const p0 = c8[Math.max(0, i - 1)], p1 = c8[i], p2 = c8[i + 1], p3 = c8[Math.min(n - 1, i + 2)];
+    return p1 + 0.5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0)));
+  }
+
+  /* tones: [{f (Hz), amp, c8 (curve, 8x oversampled)}]
+     opts: sr, stretch, phase 'same'|'random', decay (bool), t2 (s), seed, targetDb */
+  function renderAudio(tones, P, opts) {
+    const sr = opts.sr || 44100, stretch = opts.stretch, NT1 = P.NT1;
+    const tRec = NT1 / P.SW1;                 // real length of the t1 record (s)
+    const dur1 = stretch * tRec;              // the 15N record, stretched
+    const rng = mulberry32(opts.seed == null ? 3 : opts.seed);
+    const t2 = opts.t2 || 0.04;
+    const N = opts.decay ? Math.round(((NT1 - 1) * stretch / P.SW1 + 6 * t2) * sr) : Math.round(dur1 * sr);
+    const x = new Float64Array(Math.max(N, 16));
+    const phases = tones.map(() => (opts.phase === 'random' ? rng() * TWO_PI : 0));
+    if (!opts.decay) {
+      tones.forEach((tn, k) => {
+        const w = TWO_PI * tn.f / sr, rr = Math.cos(w), ri = Math.sin(w);
+        let zr = Math.cos(phases[k]), zi = Math.sin(phases[k]);
+        const n8 = tn.c8.length, scale = n8 / x.length, B = 64; // envelope on a 64-sample grid, linear in between (it moves at ~Hz)
+        let e0 = envAt(tn.c8, 0), e1 = envAt(tn.c8, B * scale);
+        for (let n = 0; n < x.length; n++) {
+          const m = n & (B - 1);
+          if (m === 0 && n > 0) { e0 = e1; e1 = envAt(tn.c8, (n + B) * scale); }
+          x[n] += tn.amp * (e0 + (e1 - e0) * (m / B)) * zr;
+          const t = zr * rr - zi * ri; zi = zr * ri + zi * rr; zr = t;
+          if ((n & 4095) === 4095) { const mm = Math.hypot(zr, zi); zr /= mm; zi /= mm; }
+        }
+      });
+    } else {
+      const dt = stretch / P.SW1;             // spacing of the retriggered FIDs in playback (s)
+      const L = Math.round(6 * t2 * sr);
+      tones.forEach((tn, k) => {
+        const tm = new Float64Array(L), w = TWO_PI * tn.f / sr;
+        const A = Math.max(2, Math.round(0.001 * sr)); // 1 ms attack, like the receiver's digital filter, so the retriggers do not click
+        for (let j = 0; j < L; j++) tm[j] = (j < A ? 0.5 * (1 - Math.cos(Math.PI * j / A)) : 1) * Math.exp(-j / sr / t2) * Math.cos(w * j + phases[k]);
+        for (let n = 0; n < NT1; n++) {
+          const c = tn.amp * tn.c8[n * OVS], s0 = Math.round(n * dt * sr);
+          const lim = Math.min(L, x.length - s0);
+          for (let j = 0; j < lim; j++) x[s0 + j] += c * tm[j];
+        }
+      });
+    }
+    return finalize(x, sr, opts, stretch / P.SW1);
+  }
+
+  function finalize(x, sr, opts, dt) {
+    // fades: short start when the tones start together (a real FID starts abruptly), 30 ms otherwise; 30 ms out
+    const fin = Math.min((opts.phase === 'same' ? 0.001 : 0.03) * sr, x.length / 10), fout = Math.min(0.03 * sr, x.length / 10);
+    for (let n = 0; n < x.length; n++) {
+      let g = 1; if (n < fin) g = n / fin; const r = x.length - 1 - n; if (r < fout) g = Math.min(g, r / fout);
+      x[n] *= g;
+    }
+    // level: rms of the first 10 s at the target, peak limited
+    const n10 = Math.min(x.length, 10 * sr); let s2 = 0;
+    for (let n = 0; n < n10; n++) s2 += x[n] * x[n];
+    const rms = Math.sqrt(s2 / n10) || 1;
+    let g = Math.pow(10, (opts.targetDb == null ? -20 : opts.targetDb) / 20) / rms, pk = 0;
+    for (let n = 0; n < x.length; n++) { const a = Math.abs(x[n]); if (a > pk) pk = a; }
+    if (pk * g > 0.95) g = 0.95 / pk;
+    const out = new Float32Array(x.length);
+    for (let n = 0; n < x.length; n++) out[n] = x[n] * g;
+    return { x: out, sr, dur: x.length / sr, dt, gain: g };
+  }
+
+
+  // 1 inside a 1H band, a 0.02 ppm cosine edge outside it
+  function bandMask(ppm, bands, edge) {
+    edge = edge || 0.02; let m = 0;
+    for (const b of bands) {
+      let v; if (ppm >= b.lo && ppm <= b.hi) v = 1;
+      else { const d = ppm < b.lo ? b.lo - ppm : ppm - b.hi; v = d < edge ? 0.5 * (1 + Math.cos(Math.PI * d / edge)) : 0; }
+      if (v > m) m = v;
+    }
+    return m;
+  }
+  // band-limited 8x interpolation of a real sequence (zero-padding its FFT)
+  function upsample8(v) {
+    const n = v.length, re = Float64Array.from(v), im = new Float64Array(n); fft(re, im, false);
+    const N8 = n * OVS, R = new Float64Array(N8), I = new Float64Array(N8), h = n / 2;
+    for (let k = 0; k < h; k++) { R[k] = re[k]; I[k] = im[k]; }
+    for (let k = h + 1; k < n; k++) { R[N8 - n + k] = re[k]; I[N8 - n + k] = im[k]; }
+    R[h] = re[h] / 2; I[h] = im[h] / 2; R[N8 - h] = re[h] / 2; I[N8 - h] = im[h] / 2;
+    fft(R, I, true); const out = new Float64Array(N8); for (let i = 0; i < N8; i++) out[i] = R[i] * OVS; return out;
+  }
+  /* "Together" for whole 1H bands, steady tones: every 1H frequency point inside the bands (3.9 Hz apart) is a tone
+     whose size follows the cos-channel spectrum at that point, increment by increment (absorption part, all peaks,
+     gaps and noise as recorded). Phases are random: in-phase tones on a regular grid would add up to a click
+     train. Long clips are synthesised frame by frame (overlap-add of inverse FFTs), short ones tone by tone. */
+  function renderBandsSteady(D, P, bands, opts) {
+    const sr = opts.sr || 44100, stretch = opts.stretch, pz = opts.pz == null ? 4.70 : opts.pz, NT1 = P.NT1;
+    const { ppmH, NH } = axes(P), rng = mulberry32(opts.seed == null ? 5 : opts.seed);
+    const src = [];
+    for (let j = 0; j < NH; j++) {
+      const m = bandMask(ppmH[j], bands); if (m <= 0) continue;
+      const f = (ppmH[j] - pz) * P.OBS_H; if (f < 20 || f > sr / 2 - 200) continue;
+      const v = new Float64Array(NT1); for (let n = 0; n < NT1; n++) v[n] = D.FCr[n * NH + j] * m;
+      src.push({ f, c8: upsample8(v), ph: rng() * TWO_PI });
+    }
+    const L = Math.max(16, Math.round(stretch * NT1 / P.SW1 * sr));
+    if (!src.length) return finalize(new Float64Array(L), sr, { phase: 'random' }, stretch / P.SW1);
+    if (src.length * L < 6e7) {
+      const r = renderAudio(src.map((s) => ({ f: s.f, amp: 1, c8: s.c8 })), P, { sr, stretch, phase: 'random', decay: false, seed: opts.seed == null ? 5 : opts.seed });
+      return r;
+    }
+    const N = 16384, hop = N / 8, x = new Float64Array(L), win = new Float64Array(N);
+    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(TWO_PI * i / N);
+    const kt = src.map((s) => Math.round(s.f * N / sr));
+    const R = new Float64Array(N), I = new Float64Array(N);
+    for (let s0 = -N / 2; s0 < L; s0 += hop) {
+      R.fill(0); I.fill(0);
+      const pos = Math.max(0, Math.min(1, (s0 + N / 2) / L)) * (NT1 * OVS);
+      src.forEach((s, i) => {
+        const a = envAt(s.c8, pos) * N / 2, k = kt[i], ps = s.ph + TWO_PI * k * (((s0 % N) + N) % N) / N;
+        R[k] += a * Math.cos(ps); I[k] += a * Math.sin(ps); R[N - k] += a * Math.cos(ps); I[N - k] -= a * Math.sin(ps);
+      });
+      fft(R, I, true);
+      for (let j = 0; j < N; j++) { const t = s0 + j; if (t >= 0 && t < L) x[t] += R[j] * win[j] / 4; }
+    }
+    return finalize(x, sr, { phase: 'random' }, stretch / P.SW1);
+  }
+
+  /* "Together, as recorded", steady tones: the plain reading of the 1H line at each pitch in every increment,
+     with no 15N filter, so every peak at that pitch (and the noise) is in it. Band-limited interpolation in t1. */
+  function togetherCurve(extract, H) {
+    const { ar, ai } = extract(H, 0, 0.045, 1e9);
+    const ph = -Math.atan2(ai[0], ar[0]), cp = Math.cos(ph), sp = Math.sin(ph), c = new Float64Array(ar.length);
+    let mx = 0;
+    for (let i = 0; i < ar.length; i++) { c[i] = ar[i] * cp - ai[i] * sp; mx = Math.max(mx, Math.abs(c[i])); }
+    return { c, a0: Math.hypot(ar[0], ai[0]), mx };
+  }
+
+  /* "Together, as recorded", with 1H decay: the recorded FIDs themselves (cos channel, phased, unwindowed),
+     kept only inside the 1H windows of the chosen pitches, shifted to the pitch zero and replayed at true speed,
+     one per t1 increment, dt = stretch / SW1 apart. Their decay, line shapes, overlaps and noise are the real ones. */
+  function renderRecorded(D, P, Hs, opts) {
+    const sr = opts.sr || 44100, NT1 = P.NT1, NT2 = P.NT2, stretch = opts.stretch, pz = opts.pz == null ? 4.70 : opts.pz;
+    const dt = stretch / P.SW1, L = Math.round(NT2 / P.SW2 * sr), hh = opts.hh || 0.06;
+    const x = new Float64Array(Math.round((NT1 - 1) * dt * sr) + L);
+    const bins = [];
+    for (let k = 0; k < NT2; k++) {
+      const f = (k < NT2 / 2 ? k : k - NT2) * P.SW2 / NT2, ppm = P.CAR_H + f / P.OBS_H;
+      let m = 0; if (opts.bands) m = bandMask(ppm, opts.bands); else for (const H of Hs) m = Math.max(m, taper(ppm - H, hh));
+      if (m > 0) bins.push({ k, m, w: TWO_PI * (f + (P.CAR_H - pz) * P.OBS_H) / sr });
+    }
+    const re = new Float64Array(NT2), im = new Float64Array(NT2), seg = new Float64Array(L), tail = Math.round(0.002 * sr);
+    const rot = bins.map((b) => [Math.cos(b.w), Math.sin(b.w)]);
+    for (let n = 0; n < NT1; n++) {
+      for (let t = 0; t < NT2; t++) { re[t] = D.Cr[n * NT2 + t]; im[t] = D.Ci[n * NT2 + t]; }
+      fft(re, im, false);
+      seg.fill(0);
+      bins.forEach((b, i) => {
+        let zr = re[b.k] * b.m / NT2, zi = im[b.k] * b.m / NT2; const [cr, ci] = rot[i];
+        for (let j = 0; j < L; j++) { seg[j] += zr; const t = zr * cr - zi * ci; zi = zr * ci + zi * cr; zr = t; }
+      });
+      const s0 = Math.round(n * dt * sr);
+      for (let j = 0; j < L && s0 + j < x.length; j++) x[s0 + j] += seg[j] * (j > L - tail ? (L - j) / tail : 1);
+    }
+    return finalize(x, sr, { phase: 'same', targetDb: opts.targetDb }, dt);
+  }
+
+
+  // loudness of one peak's tone at time t (for the glow in the spectrum): |envelope| * amp
+  function toneLevel(tn, P, opts, t) {
+    const stretch = opts.stretch, NT1 = P.NT1;
+    if (!opts.decay) {
+      const dur1 = stretch * NT1 / P.SW1;
+      return Math.abs(tn.amp * envAt(tn.c8, Math.max(0, Math.min(1, t / dur1)) * tn.c8.length));
+    }
+    const dt = stretch / P.SW1, t2 = opts.t2 || 0.04;
+    let s = 0;
+    const nmax = Math.min(NT1 - 1, Math.floor(t / dt));
+    for (let n = Math.max(0, nmax - Math.ceil(6 * t2 / dt)); n <= nmax; n++) s += tn.c8[n * OVS] * Math.exp(-(t - n * dt) / t2);
+    return Math.abs(tn.amp * s);
+  }
+
+  function wavBlob(x, sr) {
+    const n = x.length, buf = new ArrayBuffer(44 + 2 * n), v = new DataView(buf);
+    const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    ws(0, 'RIFF'); v.setUint32(4, 36 + 2 * n, true); ws(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); ws(36, 'data'); v.setUint32(40, 2 * n, true);
+    for (let i = 0; i < n; i++) v.setInt16(44 + 2 * i, Math.max(-1, Math.min(1, x[i])) * 32767, true);
+    return buf;
+  }
+
+  const api = { fft, parseVarianFid, parseProcpar, paramsFromProcpar, prepare, axes, spectrum2D, pickPeaks, makeExtractor, peakCurves, pickSix, renderAudio, renderRecorded, togetherCurve, renderBandsSteady, bandMask, toneLevel, envAt, wavBlob, OVS, GAMMA_N_OVER_H };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HSQC = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script src="ah-core.js"></script>
+<script>'use strict';
+if (!window.AH) document.getElementById('dstat').textContent = 'The page could not load its engine file (ah-core.js). Reload the page.';
+const $ = AH.$;
+const SR = 44100;
+const DEMO_P = { SW2: 4000, SW1: 1650, OBS_H: 499.8557199, OBS_N: 50.6555394, CAR_H: 7.28, CAR_N: 117.8, NT1: 128, NT2: 512 };
+const S = {
+  P: null, name: '', D: null, spec: null, peaks: [], curves: [], amps: [], sel: new Set(),
+  opt: { together: false, phase: 'same', ln: Math.log(30 / (128 / 1650)), decay: false, t2: 0.04, weight: true, thr: 0.06, pz: 4.70 },
+  tones: [], out: null, ev: null, ctx: null, src: null, playing: false, t0: 0, tPause: 0, loop: true,
+  mode: 'peaks', bands: [], drag: null,
+  view: 4, range: 'tones', hover: -1, img: null, dirty: true, busy: false, spg: null,
+};
+const stretch = () => Math.exp(S.opt.ln);
+const bandMode = () => S.mode === 'bands';
+const hz = (ppm) => (ppm - S.opt.pz) * S.P.OBS_H;
+const wobble = (k) => Math.abs(S.peaks[k].N - S.P.CAR_N) * S.P.OBS_N / stretch();
+const pitch = (k) => Math.abs((S.peaks[k].H - S.opt.pz) * S.P.OBS_H);
+const css = AH.css;
+const store = AH.store;
+const later = (fn, ms) => new Promise((r) => setTimeout(() => { fn && fn(); r(); }, ms || 0));
+
+// ---------- loading ----------
+const DEMO_NAME = 'Ubiquitin, 1 mM ¹⁵N, 500 MHz'; // the demo FID is base64 in ubiquitin-hsqc-fid.txt beside this page
+function b64ToBuf(b64) { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; }
+function setStatus(t) { $('dstat').textContent = t; }
+
+async function process(rawBuf, P, name) {
+  S.busy = true; $('play').disabled = true; setStatus('Processing the FIDs…'); $('perr').textContent = '';
+  const old = { P: S.P, name: S.name, D: S.D, spec: S.spec, rawBuf: S.rawBuf, peaks: S.peaks, curves: S.curves, amps: S.amps, sel: S.sel, img: S.img };
+  await later(0, 30);
+  try {
+    const raw = HSQC.parseVarianFid(rawBuf);
+    const D = HSQC.prepare(raw, P);
+    await later(0, 10);
+    const spec = HSQC.spectrum2D(D);
+    S.P = P; S.name = name; S.D = D; S.spec = spec; S.rawBuf = rawBuf;
+    repick(true);
+    buildImage();
+    setStatus(name + ' · ' + P.NT1 + ' increments · ' + S.peaks.length + ' peaks picked');
+    $('hsread').textContent = peakInfo(-1);
+    fillParams();
+  } catch (e) {
+    Object.assign(S, old);
+    $('perr').textContent = 'Could not process this data: ' + (e && e.message ? e.message : e);
+    setStatus(S.D ? 'Processing failed. The previous data are still loaded: ' + S.name : 'Processing failed.');
+    S.busy = false; $('play').disabled = !S.out; S.dirty = true; return;
+  }
+  S.busy = false;
+  await renderNow();
+}
+
+function repick(first) {
+  const old = [...S.sel].map((k) => S.peaks[k]).filter(Boolean);
+  S.peaks = HSQC.pickPeaks(S.spec, S.opt.thr);
+  const c = HSQC.peakCurves(S.D, S.peaks);
+  S.curves = c.curves; S.amps = c.amps; S.ext = null;
+  S.sel = new Set();
+  if (first || !old.length) HSQC.pickSix(S.peaks, S.P.CAR_N).forEach((k) => S.sel.add(k));
+  else old.forEach((o) => { const k = S.peaks.findIndex((p) => Math.abs(p.H - o.H) < 0.03 && Math.abs(p.N - o.N) < 0.3); if (k >= 0) S.sel.add(k); });
+  S.hover = -1;
+}
+
+// ---------- the HSQC picture ----------
+const scCol = AH.scCol; // engine
+function buildImage() {
+  const { M, nh, nn } = S.spec, c = document.createElement('canvas'); c.width = nh; c.height = nn;
+  const g = c.getContext('2d'), im = g.createImageData(nh, nn), d = im.data;
+  for (let i = 0; i < nn; i++) for (let j = 0; j < nh; j++) {
+    const v = Math.pow(Math.max(0, (M[i * nh + j] - 0.03) / 0.97), 0.55), q = scCol(v), o = (i * nh + (nh - 1 - j)) * 4; // 1H runs right to left
+    d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); S.img = c;
+}
+const fit = AH.fit; // engine
+const HSL = { L: 46, R: 12, T: 12, B: 36 };
+function hsGeom(w, h, r) { const L = HSL.L * r, R = HSL.R * r, T = HSL.T * r, B = HSL.B * r; return { L, T, pw: w - L - R, ph: h - T - B }; }
+function hsXY(p, gm) { const sp = S.spec, h0 = sp.Hs[0], h1 = sp.Hs[sp.Hs.length - 1], n0 = sp.Ns[0], n1 = sp.Ns[sp.Ns.length - 1]; return [gm.L + (h1 - p.H) / (h1 - h0) * gm.pw, gm.T + (p.N - n0) / (n1 - n0) * gm.ph]; }
+
+function drawHSQC(tNow) {
+  const cv = $('hs'), [g, w, h, r] = fit(cv);
+  g.fillStyle = css('--scope'); g.fillRect(0, 0, w, h);
+  if (!S.spec || !S.img) return;
+  const gm = hsGeom(w, h, r), sp = S.spec, h0 = sp.Hs[0], h1 = sp.Hs[sp.Hs.length - 1], n0 = sp.Ns[0], n1 = sp.Ns[sp.Ns.length - 1], lab = css('--lab');
+  g.imageSmoothingEnabled = true; g.drawImage(S.img, gm.L, gm.T, gm.pw, gm.ph);
+  g.font = (11 * r) + 'px system-ui,sans-serif'; g.fillStyle = lab; g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = r;
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let v = Math.ceil(h0 * 2) / 2; v <= h1; v += 0.5) { const x = gm.L + (h1 - v) / (h1 - h0) * gm.pw; g.beginPath(); g.moveTo(x, gm.T); g.lineTo(x, gm.T + gm.ph); g.stroke(); g.fillText(v.toFixed(1), x, gm.T + gm.ph + 4 * r); }
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let v = Math.ceil(n0 / 5) * 5; v <= n1; v += 5) { const y = gm.T + (v - n0) / (n1 - n0) * gm.ph; g.beginPath(); g.moveTo(gm.L, y); g.lineTo(gm.L + gm.pw, y); g.stroke(); g.fillText(String(v), gm.L - 5 * r, y); }
+  g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText('¹H ppm (pitch)', gm.L + gm.pw / 2, h - 2 * r);
+  g.save(); g.translate(11 * r, gm.T + gm.ph / 2); g.rotate(-Math.PI / 2); g.textBaseline = 'top'; g.fillText('¹⁵N ppm (wobble)', 0, 0); g.restore();
+  // carrier line: no wobble
+  const yc = gm.T + (S.P.CAR_N - n0) / (n1 - n0) * gm.ph;
+  if (yc > gm.T && yc < gm.T + gm.ph) { g.setLineDash([5 * r, 4 * r]); g.strokeStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(gm.L, yc); g.lineTo(gm.L + gm.pw, yc); g.stroke(); g.setLineDash([]); g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillStyle = lab; g.fillText('¹⁵N carrier: no wobble', gm.L + 4 * r, yc - 2 * r); }
+  if (bandMode()) {
+    const X = (v) => gm.L + (h1 - v) / (h1 - h0) * gm.pw;
+    S.peaks.forEach((p) => { const [x, y] = hsXY(p, gm); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(x, y, 1.8 * r, 0, 6.2832); g.fill(); });
+    const all = S.bands.map((b) => ({ b, tmp: false })); if (S.drag && S.drag.moved) all.push({ b: { lo: Math.min(S.drag.a, S.drag.b), hi: Math.max(S.drag.a, S.drag.b) }, tmp: true });
+    all.forEach(({ b, tmp }, i) => {
+      const xa = X(b.hi), xb = X(b.lo);
+      g.fillStyle = tmp ? 'rgba(92,200,214,.15)' : 'rgba(92,200,214,.24)'; g.fillRect(xa, gm.T, xb - xa, gm.ph);
+      g.strokeStyle = '#5cc8d6'; g.lineWidth = 1.2 * r; if (tmp) g.setLineDash([4 * r, 3 * r]);
+      g.beginPath(); g.moveTo(xa, gm.T); g.lineTo(xa, gm.T + gm.ph); g.moveTo(xb, gm.T); g.lineTo(xb, gm.T + gm.ph); g.stroke(); g.setLineDash([]);
+      if (!tmp) { g.fillStyle = '#5cc8d6'; g.font = '600 ' + (12 * r) + 'px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(String(i + 1), (xa + xb) / 2, gm.T + 4 * r); }
+    });
+    return;
+  }
+  // peaks
+  const maxA = S.tones.reduce((m, t) => Math.max(m, t.amp), 0) || 1, ac = css('--acc2');
+  S.peaks.forEach((p, k) => {
+    const [x, y] = hsXY(p, gm);
+    if (!S.sel.has(k)) { g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(x, y, 1.8 * r, 0, 6.2832); g.fill(); }
+  });
+  S.tones.forEach((tn) => {
+    const [x, y] = hsXY(S.peaks[tn.k], gm);
+    if (S.out) {
+      const lv = HSQC.toneLevel(tn, S.P, { stretch: stretch(), decay: S.opt.decay, t2: S.opt.t2 }, tNow) / maxA;
+      const rad = (3 + 15 * Math.sqrt(Math.min(1, lv))) * r;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 6.2832); g.fill();
+    }
+    g.strokeStyle = ac; g.lineWidth = 1.6 * r; g.beginPath(); g.arc(x, y, 6 * r, 0, 6.2832); g.stroke();
+  });
+  if (S.hover >= 0 && S.peaks[S.hover]) { const [x, y] = hsXY(S.peaks[S.hover], gm); g.strokeStyle = '#fff'; g.lineWidth = r; g.beginPath(); g.arc(x, y, 9 * r, 0, 6.2832); g.stroke(); }
+}
+function peakAt(ev) {
+  const cv = $('hs'), rc = cv.getBoundingClientRect(), r = window.devicePixelRatio || 1, gm = hsGeom(cv.width, cv.height, r);
+  const px = (ev.clientX - rc.left) * (cv.width / rc.width), py = (ev.clientY - rc.top) * (cv.height / rc.height);
+  let best = -1, bd = (18 * r) ** 2;
+  S.peaks.forEach((p, k) => { const [x, y] = hsXY(p, gm), d = (x - px) ** 2 + (y - py) ** 2; if (d < bd) { bd = d; best = k; } });
+  return best;
+}
+function peakInfo(k) {
+  if (k < 0) return 'Click or tap a peak to hear it or silence it. Ringed peaks are sounding.';
+  const p = S.peaks[k];
+  return 'δH ' + p.H.toFixed(2) + ' ppm → ' + pitch(k).toFixed(0) + ' Hz · δN ' + p.N.toFixed(1) + ' ppm → wobble ' + wobble(k).toFixed(2) + ' Hz · ' + (S.sel.has(k) ? 'sounding' : 'not sounding');
+}
+$('hs').addEventListener('pointermove', (e) => { if (!bandMode() && e.pointerType === 'mouse') { const k = peakAt(e); if (k !== S.hover) { S.hover = k; $('hsread').textContent = peakInfo(k); S.dirty = true; } } });
+$('hs').addEventListener('pointerleave', () => { S.hover = -1; S.dirty = true; });
+function ppmAt(ev) {
+  const cv = $('hs'), rc = cv.getBoundingClientRect(), r = window.devicePixelRatio || 1, gm = hsGeom(cv.width, cv.height, r), sp = S.spec;
+  const h0 = sp.Hs[0], h1 = sp.Hs[sp.Hs.length - 1], px = (ev.clientX - rc.left) * (cv.width / rc.width);
+  return Math.max(h0, Math.min(h1, h1 - (px - gm.L) / gm.pw * (h1 - h0)));
+}
+function bandInfo() {
+  if (!S.bands.length) return 'Drag across the spectrum to add a ¹H band (a pitch range). Tap a band to remove it. Add as many as you like.';
+  return S.bands.map((b, i) => (i + 1) + ': ' + b.hi.toFixed(2) + '–' + b.lo.toFixed(2) + ' ppm (' + Math.round(hz(b.lo)) + '–' + Math.round(hz(b.hi)) + ' Hz)').join(' · ');
+}
+function addBand(lo, hi) {
+  let nb = { lo, hi }; const keep = [];
+  for (const b of S.bands) { if (b.hi >= nb.lo - 0.005 && b.lo <= nb.hi + 0.005) nb = { lo: Math.min(b.lo, nb.lo), hi: Math.max(b.hi, nb.hi) }; else keep.push(b); }
+  keep.push(nb); S.bands = keep.sort((p, q) => q.hi - p.hi);
+}
+$('hs').addEventListener('pointerdown', (e) => {
+  if (!bandMode() || !S.spec) return;
+  $('hs').setPointerCapture(e.pointerId); const v = ppmAt(e); S.drag = { a: v, b: v, x0: e.clientX, moved: false }; S.dirty = true;
+});
+$('hs').addEventListener('pointermove', (e) => {
+  if (!bandMode() || !S.spec) return;
+  if (S.drag) { S.drag.b = ppmAt(e); if (Math.abs(e.clientX - S.drag.x0) > 6) S.drag.moved = true; S.dirty = true; }
+  const v = ppmAt(e); $('hsread').textContent = v.toFixed(2) + ' ppm → ' + Math.round(hz(v)) + ' Hz' + (S.drag && S.drag.moved ? ' · band ' + Math.abs(S.drag.a - S.drag.b).toFixed(2) + ' ppm wide' : '');
+});
+const endDrag = (e, cancel) => {
+  if (!bandMode() || !S.drag) return;
+  const d = S.drag; S.drag = null; S.dirty = true;
+  if (cancel) return;
+  if (d.moved && Math.abs(d.a - d.b) > 0.01) addBand(Math.min(d.a, d.b), Math.max(d.a, d.b));
+  else { const v = d.a, i = S.bands.findIndex((b) => v >= b.lo - 0.01 && v <= b.hi + 0.01); if (i < 0) { $('hsread').textContent = bandInfo(); return; } S.bands.splice(i, 1); }
+  $('hsread').textContent = bandInfo(); scheduleRender();
+};
+$('hs').addEventListener('pointerup', (e) => endDrag(e, false));
+$('hs').addEventListener('pointercancel', (e) => endDrag(e, true));
+$('bwhole').onclick = () => { S.bands = [{ lo: 6.0, hi: 10.4 }]; $('hsread').textContent = bandInfo(); scheduleRender(); };
+$('bclear').onclick = () => { S.bands = []; $('hsread').textContent = bandInfo(); scheduleRender(); };
+document.querySelectorAll('input[name=pick]').forEach((e) => e.addEventListener('change', () => {
+  S.mode = e.value; $('peakbtns').hidden = bandMode(); $('bandbtns').hidden = !bandMode();
+  $('hs').style.touchAction = bandMode() ? 'pan-y' : ''; $('hs').style.cursor = bandMode() ? 'ew-resize' : '';
+  $('hsread').textContent = bandMode() ? bandInfo() : peakInfo(-1); updateReadouts(); scheduleRender();
+}));
+$('hs').addEventListener('click', (e) => {
+  if (bandMode()) return;
+  const k = peakAt(e); S.hover = k; $('hsread').textContent = peakInfo(k);
+  if (k < 0) return;
+  if (S.sel.has(k)) S.sel.delete(k); else S.sel.add(k);
+  $('hsread').textContent = peakInfo(k); scheduleRender();
+});
+$('six').onclick = () => { S.sel = new Set(HSQC.pickSix(S.peaks, S.P.CAR_N)); scheduleRender(); };
+$('all').onclick = () => { S.sel = new Set(S.peaks.map((_, k) => k)); scheduleRender(); };
+$('none').onclick = () => { S.sel = new Set(); scheduleRender(); };
+$('thr').oninput = () => { $('thro').textContent = (+$('thr').value).toFixed(1) + ' %'; };
+$('thr').onchange = async () => { S.opt.thr = +$('thr').value / 100; if (!S.spec) return; repick(false); setStatus(S.name + ' · ' + S.peaks.length + ' peaks picked'); scheduleRender(); };
+$('thro').textContent = '6.0 %';
+
+// ---------- rendering the sound ----------
+let rtimer = 0;
+function scheduleRender(ms) { clearTimeout(rtimer); rtimer = setTimeout(renderNow, ms == null ? 150 : ms); S.dirty = true; }
+function buildTones() {
+  if (!S.opt.together) return [...S.sel].sort((a, b) => a - b).map((k) => ({ k, f: pitch(k), amp: S.opt.weight ? S.amps[k] : 1, c8: S.curves[k] }));
+  // together: one tone per 1H pitch (chosen peaks closer than 0.03 ppm share a tone), no 15N filter
+  const ks = [...S.sel].sort((a, b) => S.peaks[a].H - S.peaks[b].H), out = [];
+  for (const k of ks) { if (out.length && Math.abs(S.peaks[out[out.length - 1].k].H - S.peaks[k].H) < 0.03) continue; out.push({ k }); }
+  if (!S.ext) S.ext = HSQC.makeExtractor(S.D);
+  out.forEach((t) => { const c = HSQC.togetherCurve(S.ext, S.peaks[t.k].H); t.raw = c; t.f = pitch(t.k); });
+  const gmx = Math.max(1e-12, ...out.map((t) => t.raw.mx));
+  out.forEach((t) => { const s = S.opt.weight ? gmx : t.raw.mx || 1; t.c8 = t.raw.c.map((v) => v / s); t.amp = 1; });
+  return out;
+}
+async function renderNow() {
+  if (!S.D || S.busy) return;
+  S.tones = bandMode() ? [] : buildTones();
+  const wasPlaying = S.playing, tKeep = tNow();
+  stopSource();
+  S.out = null; S.spg = null; $('play').disabled = true; $('dl').disabled = true; $('dlf').disabled = true; $('seek').disabled = true;
+  if (bandMode() && !S.bands.length) { $('amsg').textContent = 'No bands. Drag across the spectrum to add one.'; updateReadouts(); fillTable(); S.dirty = true; return; }
+  if (!bandMode() && !S.tones.length) { $('amsg').textContent = 'No peaks chosen. Tap peaks on the spectrum.'; updateReadouts(); S.dirty = true; return; }
+  $('amsg').textContent = bandMode() ? 'Rendering the bands…' : 'Rendering ' + S.tones.length + (S.tones.length > 1 ? ' tones…' : ' tone…');
+  await later(0, 20);
+  const o = bandMode()
+    ? (S.opt.decay ? HSQC.renderRecorded(S.D, S.P, [], { sr: SR, stretch: stretch(), pz: S.opt.pz, bands: S.bands }) : HSQC.renderBandsSteady(S.D, S.P, S.bands, { sr: SR, stretch: stretch(), pz: S.opt.pz }))
+    : S.opt.together && S.opt.decay
+    ? HSQC.renderRecorded(S.D, S.P, S.tones.map((t) => S.peaks[t.k].H), { sr: SR, stretch: stretch(), pz: S.opt.pz })
+    : HSQC.renderAudio(S.tones, S.P, { sr: SR, stretch: stretch(), phase: S.opt.phase, decay: S.opt.decay, t2: S.opt.t2, seed: 3 });
+  S.out = o; S.ev = blockRms(o.x); S.rn = (S.rn || 0) + 1;
+  $('play').disabled = false; $('dl').disabled = false; $('dlf').disabled = false; $('seek').disabled = false;
+  S.tPause = Math.min(tKeep, Math.max(0, o.dur - 0.05));
+  $('amsg').textContent = bandMode() ? S.bands.length + (S.bands.length > 1 ? ' bands' : ' band') + (S.opt.decay ? ' of recorded FIDs' : ', steady') + ' · ' + o.dur.toFixed(o.dur < 10 ? 2 : 1) + ' s' : (S.opt.together && S.opt.decay ? 'Recorded FIDs at ' + S.tones.length + (S.tones.length > 1 ? ' pitches' : ' pitch') : S.tones.length + (S.tones.length > 1 ? ' tones' : ' tone')) + ' · ' + o.dur.toFixed(o.dur < 10 ? 2 : 1) + ' s';
+  updateReadouts(); fillTable(); updateRange(); S.paDirty = true; S.dirty = true;
+  if (wasPlaying) play(S.tPause);
+  buildSpectrogram();
+}
+function blockRms(x) { const n = Math.floor(x.length / 128), e = new Float32Array(n); for (let b = 0; b < n; b++) { let s = 0; for (let i = b * 128; i < b * 128 + 128; i++) s += x[i] * x[i]; e[b] = Math.sqrt(s / 128); } return e; }
+function updateReadouts() {
+  const st = stretch(), dur1 = st * S.P.NT1 / S.P.SW1;
+  $('stro').textContent = '×' + (st < 10 ? st.toFixed(1) : Math.round(st)) + ' · ' + (dur1 < 1 ? (dur1 * 1000).toFixed(0) + ' ms' : dur1.toFixed(1) + ' s');
+  $('t2o').textContent = Math.round(S.opt.t2 * 1000) + ' ms';
+  const ks = [...S.sel]; let txt = '';
+  if (bandMode()) {
+    txt = S.bands.length ? (S.opt.decay ? 'The recorded FIDs, filtered to your bands, play one after another every ' + (st / S.P.SW1 * 1000).toFixed(0) + ' ms at their true speed (128 ms each).' : 'Every ¹H point in your bands is a tone at its true pitch. Its size follows the recorded spectrum at that point, increment by increment, so peaks wobble at their ¹⁵N rates and the spaces between them hiss.') : '';
+  } else if (ks.length) {
+    const w = ks.map(wobble), lo = Math.min(...w), hi = Math.max(...w);
+    txt = S.opt.together && S.opt.decay
+      ? 'The recorded FIDs play one after another, every ' + (st / S.P.SW1 * 1000).toFixed(0) + ' ms, each at its true speed (128 ms long). The ¹⁵N shows up as how each pitch changes from one FID to the next.'
+      : S.opt.decay
+      ? 'The tones are re-excited every ' + (st / S.P.SW1 * 1000).toFixed(0) + ' ms and each ringing dies away with T₂* ' + Math.round(S.opt.t2 * 1000) + ' ms. The ¹⁵N wobble, ' + lo.toFixed(2) + ' to ' + hi.toFixed(2) + ' Hz, is how the ringing strength changes from one repeat to the next.'
+      : 'Wobble ' + lo.toFixed(2) + ' to ' + hi.toFixed(2) + ' Hz. The loudness swells and fades about twice per wobble cycle.';
+    if (dur1 < 1 && !S.opt.decay) txt += ' At this speed the wobble is too fast to hear as loudness.';
+  }
+  $('onote').textContent = txt;
+  $('selc').textContent = bandMode() ? S.bands.length + (S.bands.length === 1 ? ' band' : ' bands') : ks.length + ' of ' + S.peaks.length + ' peaks sounding';
+  const rec = (S.opt.together || bandMode()) && S.opt.decay;
+  $('t2row').hidden = !S.opt.decay || rec; $('t2n').hidden = !S.opt.decay || rec;
+  document.querySelectorAll('input[name=phase]').forEach((e) => { e.disabled = rec || bandMode(); });
+  $('phaseopt').style.opacity = rec || bandMode() ? '0.5' : '';
+  document.querySelectorAll('input[name=sep]').forEach((e) => { e.disabled = bandMode(); });
+  $('wt').disabled = rec || bandMode(); $('wt').parentElement.style.opacity = rec ? '0.5' : '';
+  const tn = $('togn'); tn.hidden = !S.opt.together && !bandMode();
+  if (bandMode()) {
+    tn.textContent = 'Bands are always heard together, as recorded. ' + (S.opt.decay ? 'With the ¹H decay on, the recorded FIDs keep their own phase and decay.' : 'With steady tones the phases are random, because tones 3.9 Hz apart that all start in phase add up to a click every quarter second.');
+  } else if (S.opt.together) {
+    const merged = S.sel.size - S.tones.length;
+    tn.textContent = (rec ? 'The ¹H decay is on, so you hear the recorded FIDs themselves: their own decay and line shapes, and the receiver’s own phase (the starting-phase choice does not apply). '
+      : 'Each tone follows the recorded signal at its pitch, including every other peak in that ¹H column and the noise. ')
+      + (merged > 0 ? merged + (merged > 1 ? ' chosen peaks share a pitch' : ' chosen peak shares a pitch') + ' with another and ' + (merged > 1 ? 'are' : 'is') + ' heard in the same tone.' : '');
+  }
+}
+function fillTable() {
+  const tb = $('ptab'); tb.textContent = '';
+  if (bandMode()) {
+    const row = (t) => { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.style.textAlign = 'left'; td.style.whiteSpace = 'normal'; td.textContent = t; tr.appendChild(td); tb.appendChild(tr); };
+    if (!S.bands.length) row('No bands chosen.');
+    S.bands.forEach((b, i) => { const n = S.peaks.filter((p) => p.H >= b.lo && p.H <= b.hi).length; row('Band ' + (i + 1) + ': ' + b.hi.toFixed(2) + '–' + b.lo.toFixed(2) + ' ppm · ' + Math.round(hz(b.lo)) + '–' + Math.round(hz(b.hi)) + ' Hz · ' + n + (n === 1 ? ' picked peak' : ' picked peaks') + ' inside'); });
+    return;
+  }
+  const rows = [...S.sel].sort((a, b) => S.peaks[a].H - S.peaks[b].H).slice(0, 12);
+  rows.forEach((k, i) => {
+    const p = S.peaks[k], tr = document.createElement('tr');
+    [String(i + 1), p.H.toFixed(2), p.N.toFixed(1), pitch(k).toFixed(0), wobble(k).toFixed(2), Math.round(S.amps[k] * 100) + '%'].forEach((v) => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+    tb.appendChild(tr);
+  });
+  if (S.sel.size > 12) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.style.textAlign = 'left'; td.textContent = 'and ' + (S.sel.size - 12) + ' more'; tr.appendChild(td); tb.appendChild(tr); }
+  if (!S.sel.size) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.style.textAlign = 'left'; td.textContent = 'No peaks chosen.'; tr.appendChild(td); tb.appendChild(tr); }
+}
+
+// ---------- options ----------
+document.querySelectorAll('input[name=sep]').forEach((e) => e.addEventListener('change', () => { S.opt.together = e.value === 'tog'; store.set('hq.sep', e.value); updateReadouts(); scheduleRender(); }));
+document.querySelectorAll('input[name=phase]').forEach((e) => e.addEventListener('change', () => { S.opt.phase = e.value; store.set('hq.phase', e.value); scheduleRender(); }));
+document.querySelectorAll('input[name=decay]').forEach((e) => e.addEventListener('change', () => { S.opt.decay = e.value === 'on'; store.set('hq.decay', e.value); updateReadouts(); scheduleRender(); }));
+$('str').oninput = () => { S.opt.ln = +$('str').value; updateReadouts(); scheduleRender(300); };
+const setSeconds = (s) => { S.opt.ln = Math.log(s / (S.P.NT1 / S.P.SW1)); $('str').value = String(S.opt.ln); updateReadouts(); scheduleRender(); };
+$('s1').onclick = () => { S.opt.ln = 0; $('str').value = '0'; updateReadouts(); scheduleRender(); };
+$('s5').onclick = () => setSeconds(5); $('s10').onclick = () => setSeconds(10); $('s30').onclick = () => setSeconds(30); $('s60').onclick = () => setSeconds(60);
+$('t2').oninput = () => { S.opt.t2 = +$('t2').value / 1000; updateReadouts(); scheduleRender(300); };
+$('wt').onchange = () => { S.opt.weight = $('wt').checked; scheduleRender(); };
+
+// ---------- playback ----------
+const dur = () => (S.out ? S.out.dur : 0);
+function tNow() {
+  if (!S.out) return 0;
+  if (S.playing && S.ctx) { let t = S.ctx.currentTime - S.t0; const d = dur(); t = S.loop ? ((t % d) + d) % d : Math.min(t, d); return t; }
+  return S.tPause;
+}
+function stopSource() { if (S.src) { try { S.src.onended = null; S.src.stop(); } catch (e) { /* stopped */ } try { S.src.disconnect(); } catch (e) { /* gone */ } S.src = null; } if (S.playing) { S.tPause = tNow(); } S.playing = false; $('play').textContent = 'Play'; }
+function play(from) {
+  if (!S.out) return;
+  try {
+    if (!S.ctx) { const AC = window.AudioContext || window.webkitAudioContext; try { S.ctx = new AC({ sampleRate: SR }); } catch (e) { S.ctx = new AC(); } }
+    if (S.ctx.state === 'suspended') S.ctx.resume();
+    const buf = S.ctx.createBuffer(1, S.out.x.length, SR); buf.copyToChannel(S.out.x, 0);
+    const src = S.ctx.createBufferSource(); src.buffer = buf; src.loop = S.loop; src.connect(S.ctx.destination);
+    const t = Math.max(0, Math.min(from == null ? S.tPause : from, dur() - 0.01));
+    src.onended = () => { if (S.src === src && !S.loop) { S.playing = false; S.tPause = 0; S.src = null; $('play').textContent = 'Play'; S.dirty = true; } };
+    src.start(0, t); S.src = src; S.t0 = S.ctx.currentTime - t; S.playing = true; $('play').textContent = 'Pause'; $('stopb').disabled = false;
+  } catch (e) { $('amsg').textContent = 'This browser would not start audio: ' + (e && e.message ? e.message : e); }
+}
+$('play').onclick = () => { if (S.playing) stopSource(); else play(); S.dirty = true; };
+$('stopb').onclick = () => { stopSource(); S.tPause = 0; S.dirty = true; };
+$('loop').onchange = () => { S.loop = $('loop').checked; if (S.playing) { const t = tNow(); stopSource(); play(t); } };
+$('seek').oninput = () => { const t = $('seek').value / 1000 * dur(); if (S.playing) { stopSource(); play(t); } else S.tPause = t; S.dirty = true; };
+$('dl').onclick = async () => {
+  if (!S.out) return;
+  const blob = AH.wav([S.out.x], SR);
+  const name = 'hsqc-' + (bandMode() ? 'bands-' : S.opt.together ? 'together-' : '') + (S.opt.decay ? 'decay' : 'steady') + '-' + S.opt.phase + '-x' + Math.round(stretch()) + '.wav';
+  const r = await AH.save(blob, name);
+  $('amsg').textContent = r === 'saved' ? 'Saved ' + name + '.' : r === 'cancelled' ? 'Save cancelled.' : r === 'linked' ? 'Saved ' + name + '. If nothing arrived, open the page in its own tab.' : 'This view cannot save files.';
+};
+
+$('dlf').onclick = async () => { // 24-bit FLAC, lossless (engine)
+  if (!S.out) return; const out = S.out;
+  const name = 'hsqc-' + (bandMode() ? 'bands-' : S.opt.together ? 'together-' : '') + (S.opt.decay ? 'decay' : 'steady') + '-' + S.opt.phase + '-x' + Math.round(stretch()) + '.flac';
+  const f = await AH.flac([AH.toInt(out.x, 24)], SR, 24, (p) => { $('amsg').textContent = 'Making the FLAC… ' + Math.round(p * 100) + '%'; });
+  const r = await AH.saveOrZip(new Blob([f], { type: 'audio/flac' }), name);
+  $('amsg').textContent = r === 'saved' ? 'Saved ' + name + '.' : r === 'zipped' ? 'Saved ' + name + '.zip (this view only accepts some file types, so the FLAC is inside a zip).' : r === 'cancelled' ? 'Save cancelled.' : r === 'linked' ? 'Saved ' + name + '. If nothing arrived, open the page in its own tab.' : 'This view cannot save files.';
+};
+
+// ---------- spectra of the sound at the playhead (same views as the no-input mixer) ----------
+const SPX = {};
+const SCS = { img: null, size: 0, last: -1 }; // round-view state
+function blackman(N) { const w = new Float32Array(N); for (let i = 0; i < N; i++) w[i] = 0.42 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)) + 0.08 * Math.cos(4 * Math.PI * i / (N - 1)); return w; }
+const WIN = {};
+function specAt(N, tEnd, tau, key) {
+  const x = S.out.x, e = Math.min(x.length, Math.max(N / 4, Math.round(tEnd * SR))), st = e - N;
+  const re = new Float64Array(N), im = new Float64Array(N), w = WIN[N] || (WIN[N] = blackman(N));
+  for (let i = 0; i < N; i++) { const j = st + i; re[i] = j >= 0 && j < x.length ? x[j] * w[i] : 0; }
+  HSQC.fft(re, im, false);
+  const n = N / 2, st0 = SPX[key] && SPX[key].mag.length === n ? SPX[key] : (SPX[key] = { mag: new Float32Array(n), byte: new Uint8Array(n) });
+  for (let k = 0; k < n; k++) { const m = Math.hypot(re[k], im[k]) / N; st0.mag[k] = tau * st0.mag[k] + (1 - tau) * m; const db = 20 * Math.log10(st0.mag[k] + 1e-12); st0.byte[k] = Math.max(0, Math.min(255, (db + 100) / 70 * 255)); }
+  return st0;
+}
+function freqRange() {
+  const ny = SR / 2;
+  if (S.range !== 'full' && bandMode() && S.bands.length) { const lo = Math.floor((hz(Math.min(...S.bands.map((b) => b.lo))) - 150) / 50) * 50, hi = Math.ceil((hz(Math.max(...S.bands.map((b) => b.hi))) + 150) / 50) * 50; return [Math.max(50, lo), Math.max(lo + 200, hi)]; }
+  if (S.range === 'full' || !S.tones.length) return [20, ny];
+  const f = S.tones.map((t) => t.f), lo = Math.floor((Math.min(...f) - 150) / 50) * 50, hi = Math.ceil((Math.max(...f) + 150) / 50) * 50;
+  return [Math.max(50, lo), Math.max(lo + 200, hi)];
+}
+let FLO = 20, FHI = SR / 2;
+function updateRange() { [FLO, FHI] = freqRange(); }
+function niceStep(span, n) { const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw))); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= raw) return m * p; return 10 * p; }
+const fk = (f) => (f >= 1000 ? (+(f / 1000).toFixed(2)) + 'k' : String(Math.round(f)));
+function labelFreqs(n) {
+  if (FHI / FLO > 20) return [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000].filter((f) => f > FLO * 1.1 && f < FHI);
+  const st = niceStep(FHI - FLO, n), out = []; for (let f = Math.ceil(FLO / st) * st; f < FHI; f += st) out.push(f); return out;
+}
+const SCV = [
+  'Straight: frequency left to right (log scale), level upwards. Each sounding peak is a spike at its ¹H pitch, and its height follows the ¹⁵N wobble.',
+  'Radial: frequency runs clockwise from the top (low to high), level points outwards. A tone is a spike. Fine analysis (steps of about 1.5 Hz), so it reacts over about two thirds of a second.',
+  'Octave spiral: one turn per octave, starting at C. Every octave of a note lies on the same line from the centre. Fine analysis (steps of about 1.5 Hz), so it reacts over about two thirds of a second.',
+  'Circular spectrogram: the hand sweeps round once per turn, low frequencies near the centre, high at the edge, brighter is louder. Anything that repeats with the turn stands still; anything with another period slowly rotates.',
+  'Spectrogram of the whole clip: time left to right, frequency upwards with the ¹H shift on the right, brightness is loudness. Every peak is a horizontal line that swells and fades with its ¹⁵N evolution. The white line is where you are.',
+];
+function setView(m) {
+  S.view = m; $('sc').classList.toggle('round', m === 1 || m === 2 || m === 3); $('sctl').hidden = m !== 3; $('scd').textContent = SCV[m]; SCS.img = null; SCS.last = -1; S.dirty = true; store.set('hq.view', String(m));
+  $('sc').setAttribute('aria-label', 'Sound, ' + ['straight spectrum', 'radial spectrum', 'octave spiral', 'circular spectrogram', 'spectrogram of the whole clip'][m]);
+}
+$('scv').onchange = () => setView(+$('scv').value);
+$('rng').onchange = () => { S.range = $('rng').value; updateRange(); SCS.img = null; buildSpectrogram(); S.dirty = true; store.set('hq.range', S.range); };
+const scTurn = () => +$('sct').value;
+const turnShow = () => { const t = scTurn(); $('sco').textContent = (+t.toFixed(3)) + ' s'; };
+$('sct').oninput = () => { turnShow(); SCS.img = null; S.dirty = true; }; turnShow();
+
+// ---------- spectrogram of the whole clip (computed once per render) ----------
+let spgJob = 0;
+async function buildSpectrogram() {
+  const job = ++spgJob; if (!S.out) return;
+  updateRange();
+  const cols = 640, rows = 320, N = S.opt.decay ? 2048 : 4096, x = S.out.x, w = WIN[N] || (WIN[N] = blackman(N)), d = S.out.dur;
+  const bytes = new Uint8Array(cols * rows), re = new Float64Array(N), im = new Float64Array(N), n2 = N / 2, hz = SR / N;
+  for (let c = 0; c < cols; c++) {
+    if (job !== spgJob) return;
+    const centre = Math.round(c / (cols - 1) * (x.length - 1)), st = centre - N / 2;
+    for (let i = 0; i < N; i++) { const j = st + i; re[i] = j >= 0 && j < x.length ? x[j] * w[i] : 0; im[i] = 0; }
+    HSQC.fft(re, im, false);
+    for (let r = 0; r < rows; r++) {
+      const f = FLO + (FHI - FLO) * (1 - r / (rows - 1)), b = f / hz, i0 = Math.min(n2 - 2, Math.floor(b)), fr = b - i0;
+      const m = (Math.hypot(re[i0], im[i0]) * (1 - fr) + Math.hypot(re[i0 + 1], im[i0 + 1]) * fr) / N, db = 20 * Math.log10(m + 1e-12);
+      bytes[r * cols + c] = Math.max(0, Math.min(255, (db + 100) / 70 * 255));
+    }
+    if (c % 40 === 39) await later(0, 0);
+  }
+  if (job !== spgJob) return;
+  const cv = document.createElement('canvas'); cv.width = cols; cv.height = rows; const g = cv.getContext('2d'), im2 = g.createImageData(cols, rows);
+  for (let i = 0; i < cols * rows; i++) { const q = scCol(bytes[i] / 255); im2.data[i * 4] = q[0]; im2.data[i * 4 + 1] = q[1]; im2.data[i * 4 + 2] = q[2]; im2.data[i * 4 + 3] = 255; }
+  g.putImageData(im2, 0, 0); S.spg = { cv, lo: FLO, hi: FHI, dur: d }; S.dirty = true;
+}
+function drawSpectrogram(g, W, H, dpr, t) {
+  const L = 58 * dpr, Rr = 54 * dpr, T = 6 * dpr, B = 20 * dpr, pw = W - L - Rr, ph = H - T - B, lab = css('--lab');
+  g.fillStyle = css('--scope'); g.fillRect(0, 0, W, H);
+  if (!S.spg) { g.fillStyle = lab; g.font = (12 * dpr) + 'px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(S.out ? 'Computing the spectrogram…' : 'Nothing to show yet.', W / 2, H / 2); return; }
+  const sg = S.spg;
+  g.imageSmoothingEnabled = true; g.drawImage(sg.cv, L, T, pw, ph);
+  g.font = (11 * dpr) + 'px system-ui,sans-serif'; g.fillStyle = lab; g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = dpr;
+  const Y = (f) => T + (sg.hi - f) / (sg.hi - sg.lo) * ph;
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  const st = niceStep(sg.hi - sg.lo, 6); for (let f = Math.ceil(sg.lo / st) * st; f < sg.hi; f += st) { g.beginPath(); g.moveTo(L, Y(f)); g.lineTo(L + pw, Y(f)); g.stroke(); g.fillText(fk(f), L - 4 * dpr, Y(f)); }
+  g.textAlign = 'left';
+  const p0 = sg.lo / S.P.OBS_H + S.opt.pz, p1 = sg.hi / S.P.OBS_H + S.opt.pz, ps = niceStep(p1 - p0, 6);
+  for (let p = Math.ceil(p0 / ps) * ps; p < p1; p += ps) { const f = (p - S.opt.pz) * S.P.OBS_H; g.fillText((+p.toFixed(2)) + ' ppm', L + pw + 4 * dpr, Y(f)); }
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  const ts = niceStep(sg.dur, 6); for (let s = 0; s <= sg.dur + 1e-9; s += ts) g.fillText((+s.toFixed(2)) + ' s', L + s / sg.dur * pw, T + ph + 4 * dpr);
+  const x = L + t / sg.dur * pw; g.strokeStyle = '#fff'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke();
+}
+$('sc').addEventListener('pointerdown', (e) => { if (S.view !== 4 || !S.out) return; const rc = $('sc').getBoundingClientRect(), r = window.devicePixelRatio || 1, L = 58, Rr = 54; const f = (e.clientX - rc.left - L) / (rc.width - L - Rr); if (f < 0 || f > 1) return; const t = f * dur(); if (S.playing) { stopSource(); play(t); } else S.tPause = t; S.dirty = true; void r; });
+
+// ---------- the mixer's views ----------
+function drawView(t) {
+  const cv = $('sc'), [g, W, H, dpr] = fit(cv);
+  if (S.view === 4) { drawSpectrogram(g, W, H, dpr, t); return; }
+  g.clearRect(0, 0, W, H); const tr = css('--trace'); g.strokeStyle = tr; g.lineWidth = 1.5 * dpr;
+  if (!S.out) { g.beginPath(); if (S.view === 0) { g.moveTo(0, H - 2); g.lineTo(W, H - 2); } else g.arc(W / 2, H / 2, Math.min(W, H) * 0.2, 0, 2 * Math.PI); g.stroke(); return; }
+  const fine = S.view === 1 || S.view === 2, sp = fine ? specAt(32768, t, 0.75, 'hi') : specAt(4096, t, S.view === 3 ? 0.3 : 0.75, 'lo'), D = sp.byte;
+  const nyq = SR / 2, n = D.length, lab = css('--lab');
+  const lvl = (f) => { const x = f / nyq * n, i = Math.floor(x), fr = x - i; return i >= n - 1 ? D[n - 1] / 255 : (D[i] * (1 - fr) + D[i + 1] * fr) / 255; };
+  const lvlR = (fa, fb) => { const ia = fa / nyq * n, ib = fb / nyq * n; if (ib - ia < 1) return lvl((fa + fb) / 2); let m = 0; for (let i = Math.max(0, Math.floor(ia)); i <= Math.min(n - 1, Math.ceil(ib)); i++) if (D[i] > m) m = D[i]; return m / 255; };
+  const LR = Math.log(FHI / FLO);
+  if (S.view === 0) {
+    g.font = (11 * dpr) + 'px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillStyle = lab;
+    labelFreqs(7).forEach((f) => { const x = Math.log(f / FLO) / LR * W; g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = dpr; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H - 16 * dpr); g.stroke(); g.fillText(fk(f), x, H - 2 * dpr); });
+    g.beginPath(); for (let x = 0; x < W; x++) { const f = FLO * Math.exp(LR * x / W), y = H - 18 * dpr - lvlR(f, FLO * Math.exp(LR * (x + 1) / W)) * (H - 28 * dpr); x ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.strokeStyle = tr; g.lineWidth = 1.5 * dpr; g.stroke(); return;
+  }
+  AH.views.round(g, W, H, dpr, S.view, { lvl, lvlR, lo: FLO, hi: FHI, labels: labelFreqs, fk, phase: ((t % scTurn()) + scTurn()) % scTurn() / scTurn(), state: SCS }); // engine
+}
+
+// ---------- pulse and shape ----------
+const PA = { res: null, last: 0, scale: 0.2 };
+const paRate = () => SR / 128;
+function paLast(sec, tEnd) {
+  const r = paRate(), ev = S.ev, end = Math.min(ev.length, Math.max(1, Math.round(tEnd * r))), k = Math.min(end, Math.round(sec * r)), o = new Float32Array(k), st = end - k, W = Math.max(1, Math.round(0.023 * r));
+  let acc = 0; const q = [];
+  for (let i = -W + 1; i < k; i++) { const j = st + i, v = j >= 0 ? ev[j] : 0, v2 = v * v; q.push(v2); acc += v2; if (q.length > W) acc -= q.shift(); if (i >= 0) o[i] = Math.sqrt(Math.max(0, acc) / q.length); }
+  return o;
+}
+function paAnalyse(tEnd) { return AH.pulse.analyse(paLast(10, tEnd), paRate()); } // engine
+const paText = AH.pulse.text; // engine
+function paLock(quiet) {
+  const R = PA.res; if (!R || !R.P) return; let T = R.P, k = 1; while (T * k < 0.25) k++; T *= k;
+  if (T > 8) { if (!quiet) $('pard').textContent = paText(R) + ' Too slow to lock (longer than 8 s).'; return; }
+  $('sct').value = String(+T.toFixed(3)); turnShow(); SCS.img = null;
+  if (S.view !== 3) { $('scv').value = '3'; setView(3); }
+  if (!quiet) $('pard').textContent = paText(R) + ' Spectrogram turn set to ' + (+T.toFixed(3)) + ' s' + (k > 1 ? ' (' + k + ' periods)' : '') + '.';
+}
+$('palock').onclick = () => paLock(false);
+function paDrawEnv(R, tEnd) { AH.pulse.drawEnv($('pae'), paLast(10, tEnd), paRate(), R, { left: '10 s earlier', right: 'position' }); } // engine
+function paDrawMod(R) { AH.pulse.drawMod($('pam'), R); } // engine
+function paDrawPortrait(tEnd) {
+  const [q, w, h, r] = fit($('pap')); q.fillStyle = css('--scope'); q.fillRect(0, 0, w, h);
+  const N = 32768, sp = specAt(N, tEnd, 0.5, 'pa'), fd = sp.mag, bw = SR / N, i0 = Math.max(1, Math.floor(20 / bw)), i1 = Math.min(fd.length - 2, Math.ceil(5000 / bw));
+  let bi = i0; for (let i = i0; i <= i1; i++) if (fd[i] > fd[bi]) bi = i;
+  let f0 = 0; if (fd[bi] > 1e-5) { const a2 = fd[bi - 1], b2 = fd[bi], c2 = fd[bi + 1], dd = a2 - 2 * b2 + c2; f0 = (bi + (dd !== 0 ? 0.5 * (a2 - c2) / dd : 0)) * bw; PA.f0ok = f0; } else f0 = PA.f0ok || 0;
+  const tau = f0 > 0 ? Math.max(1, Math.min(4000, Math.round(SR / (4 * f0)))) : Math.round(SR * 0.005);
+  const x = S.out.x, e = Math.min(x.length, Math.max(N / 4, Math.round(tEnd * SR))), st = Math.max(tau, e - N);
+  let pk = 0; for (let i = st; i < e; i++) pk = Math.max(pk, Math.abs(x[i]));
+  PA.scale += (Math.max(pk, 1e-4) * 1.1 - PA.scale) * 0.3; const sc = PA.scale, cx = w / 2, cy = h / 2, R0 = Math.min(w, h) / 2 - 8 * r;
+  q.strokeStyle = css('--trace'); q.globalAlpha = 0.5; q.lineWidth = Math.max(1, 0.7 * r); q.beginPath();
+  const stp = Math.max(1, Math.floor((e - st) / 9000)); for (let i = st; i < e; i += stp) { const X = cx + x[i] / sc * R0, Y = cy - x[i - tau] / sc * R0; i === st ? q.moveTo(X, Y) : q.lineTo(X, Y); } q.stroke(); q.globalAlpha = 1;
+  q.fillStyle = css('--lab'); q.font = (11 * r) + 'px system-ui,sans-serif'; q.textAlign = 'left'; q.textBaseline = 'top'; q.fillText(f0 ? 'strongest tone ' + f0.toFixed(1) + ' Hz · delay ' + (tau / SR * 1000).toFixed(2) + ' ms' : 'no clear tone', 6 * r, 6 * r);
+}
+
+// ---------- parameters for the user's own data ----------
+const PF = [['SW2', '¹H spectral width (Hz)', 'sw'], ['SW1', '¹⁵N spectral width (Hz)', 'sw1'], ['OBS_H', '¹H frequency (MHz)', 'sfrq'], ['CAR_H', '¹H carrier (ppm)', ''], ['CAR_N', '¹⁵N carrier (ppm)', ''], ['NT1', 't₁ increments', 'ni'], ['NT2', 't₂ complex points', 'np/2']];
+function fillParams() {
+  const box = $('params'); if (box.dataset.ready) { PF.forEach(([k]) => { $('p_' + k).value = String(+S.P[k].toFixed(4)); }); $('p_pz').value = String(S.opt.pz); return; }
+  box.dataset.ready = '1';
+  PF.forEach(([k, l]) => { const lb = document.createElement('label'); lb.textContent = l; const i = document.createElement('input'); i.type = 'number'; i.step = 'any'; i.id = 'p_' + k; i.value = String(+S.P[k].toFixed(4)); lb.appendChild(i); box.appendChild(lb); });
+  const lb = document.createElement('label'); lb.textContent = 'Pitch zero, ¹H ppm (water)'; const i = document.createElement('input'); i.type = 'number'; i.step = 'any'; i.id = 'p_pz'; i.value = String(S.opt.pz); lb.appendChild(i); box.appendChild(lb);
+}
+function readParams() { const P = { OBS_H: 0, OBS_N: 0 }; PF.forEach(([k]) => { P[k] = +$('p_' + k).value; }); P.OBS_N = P.OBS_H * HSQC.GAMMA_N_OVER_H; S.opt.pz = +$('p_pz').value; return P; }
+$('reproc').onclick = () => { if (!S.rawBuf) return; const P = readParams(); process(S.rawBuf, P, S.name); };
+$('fileIn').onchange = async (e) => {
+  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
+  const fid = fs.find((f) => /(^|[\\/])fid$/i.test(f.name) || /\.fid$/i.test(f.name)) || fs.find((f) => !/procpar|\.(txt|log|text|dat|pip|nv|com)$/i.test(f.name)), pp = fs.find((f) => /procpar/i.test(f.name));
+  if (!fid) { $('perr').textContent = 'No fid file in the selection. Choose the file called fid.'; return; }
+  let P = Object.assign({}, DEMO_P);
+  if (pp) { const q = HSQC.paramsFromProcpar(HSQC.parseProcpar(await pp.text())); Object.keys(q).forEach((k) => { if (isFinite(q[k]) && q[k] > 0) P[k] = q[k]; }); if (!isFinite(q.CAR_H)) P.CAR_H = DEMO_P.CAR_H; }
+  else $('perr').textContent = 'No procpar chosen: the parameters below are the ubiquitin ones. Edit them, then press Process.';
+  await process(await fid.arrayBuffer(), P, fid.name);
+};
+
+// ---------- frame loop ----------
+function frame() {
+  requestAnimationFrame(frame);
+  const t = tNow();
+  if (!S.playing && !S.dirty && !S.paDirty) return;
+  S.dirty = false;
+  if (S.out) { $('seek').value = String(Math.round(t / dur() * 1000)); $('time').textContent = t.toFixed(1) + ' / ' + dur().toFixed(1) + ' s'; }
+  drawHSQC(t);
+  drawView(t);
+  if ($('pa').open && S.out) {
+    const now = performance.now();
+    if (S.paDirty || (S.playing && now - PA.last > 250)) {
+      PA.last = now; S.paDirty = false; PA.res = paAnalyse(Math.max(t, Math.min(10, dur())));
+      $('pard').textContent = paText(PA.res); $('palock').disabled = !(PA.res && PA.res.P);
+      if ($('pafol').checked && PA.res && PA.res.P && PA.res.kind !== 'irregular') { let T = PA.res.P; while (T < 0.25) T += PA.res.P; if (T <= 8 && Math.abs(T - scTurn()) / scTurn() > 0.003) paLock(true); }
+      paDrawMod(PA.res);
+    }
+    paDrawEnv(PA.res, Math.max(t, Math.min(10, dur()))); paDrawPortrait(Math.max(t, Math.min(10, dur())));
+  }
+}
+$('pa').addEventListener('toggle', () => { S.paDirty = true; S.dirty = true; });
+window.addEventListener('resize', () => { S.dirty = true; SCS.img = null; });
+
+// ---------- start ----------
+(function init() {
+  const ph = store.get('hq.phase'), dc = store.get('hq.decay'), vw = store.get('hq.view'), rg = store.get('hq.range');
+  if (ph === 'random' || ph === 'same') { S.opt.phase = ph; document.querySelector('input[name=phase][value=' + ph + ']').checked = true; }
+  if (store.get('hq.sep') === 'tog') { S.opt.together = true; document.querySelector('input[name=sep][value=tog]').checked = true; }
+  if (dc === 'on') { S.opt.decay = true; document.querySelector('input[name=decay][value=on]').checked = true; }
+  if (rg === 'full') { S.range = 'full'; $('rng').value = 'full'; }
+  const v = vw === null ? 4 : +vw; $('scv').value = String(v >= 0 && v <= 4 ? v : 4); setView(+$('scv').value);
+  $('str').value = String(S.opt.ln);
+  requestAnimationFrame(frame);
+  setStatus('Processing the ubiquitin FIDs…');
+  fetch('ubiquitin-hsqc-fid.txt').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then((b64) => b64ToBuf(b64.trim()))
+    .then((buf) => process(buf, Object.assign({}, DEMO_P), DEMO_NAME)).then(() => { S.dirty = true; })
+    .catch((e) => setStatus('Could not load the ubiquitin demo data (' + e.message + '). Reload the page, or open your own fid below.'));
+})();
+</script>

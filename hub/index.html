@@ -1,0 +1,243 @@
+<title>Auto_hostile hub</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="ah-core.css">
+<style>
+/* world: the Auto_hostile lab scope, from the shared core stylesheet. Layout: one column; project cards in a 2-up grid, then engine, changelog, audit. */
+main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 56px}
+h2.sec{font-size:1.3rem;font-weight:600;margin:28px 0 8px;letter-spacing:-.005em}
+h3{font-size:1rem;font-weight:600;margin:14px 0 6px}
+p{max-width:68ch}
+.grp>p{margin:0 0 10px;color:var(--mute);font-size:.95rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px 14px;display:grid;grid-template-rows:auto auto 1fr auto;gap:8px;min-width:0}
+.card canvas{height:64px}
+.card h3{margin:0;font-size:1.15rem}
+.card p{margin:0;color:var(--mute);font-size:.95rem}
+.meta{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:.9rem;margin:0}
+.meta dt{color:var(--mute)}.meta dd{margin:0;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:.85rem;color:var(--mute);white-space:nowrap}
+.pill.on{border-color:var(--acc);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+a{color:var(--acc)}a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.open{font-weight:600}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.93rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500}
+td.y{color:var(--ink)}td.n{color:var(--mute)}
+code{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:.88em;background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+ol.steps,ol.find{padding-left:1.3em;margin:6px 0 0;display:grid;gap:8px;max-width:72ch}
+ol.find li b{font-weight:600}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.log li{display:grid;grid-template-columns:7.5em 1fr;gap:4px 14px;padding:8px 0;border-bottom:1px solid var(--line)}
+.log time{color:var(--mute);font-variant-numeric:tabular-nums}
+.log b{font-weight:600}
+.log span{color:var(--mute)}
+@media (max-width:520px){.log li{grid-template-columns:1fr}}
+.foot{color:var(--mute);font-size:.9rem;margin-top:24px}
+</style>
+
+<main>
+<p class="brand">Auto_hostile</p>
+<h1>Hub</h1>
+<p class="sub">The five sound pages, the engine they share, what changed in each version, and an audit of where the code overlaps.</p>
+
+<h2 class="sec" id="projects">Projects</h2>
+<div class="cards" id="cards"></div>
+
+<h2 class="sec" id="engine">Shared engine</h2>
+<section class="grp">
+<p>Code the pages had each written for themselves now lives in one place: <code>ah-core.css</code>, the lab-scope look, and <code>ah-core.js</code>, the page-side helpers. This hub holds the master copy. Each page carries its own copy next to it, so a page keeps working even if the hub changes.</p>
+<div class="row"><span class="pill on" id="engv">Engine v1.2.0</span><span class="pill" id="engrun">Checking that the engine loads…</span></div>
+<h3>What is in it</h3>
+<div class="tw"><table>
+<thead><tr><th>Part</th><th>Does</th><th>Replaces</th></tr></thead>
+<tbody>
+<tr><td>Theme</td><td>Colour tokens for light and dark, type, panels, buttons, sliders</td><td>Four hand-copied token blocks that had drifted apart</td></tr>
+<tr><td><code>AH.fit</code>, <code>AH.css</code>, <code>AH.$</code>, <code>AH.store</code></td><td>Canvas sizing at screen resolution, theme colours in canvas, safe local storage</td><td><code>fit</code>, <code>cv</code>, <code>paFit</code>, <code>css</code>, <code>store</code> in each page</td></tr>
+<tr><td><code>AH.fft</code></td><td>Radix-2 FFT, forward and inverse</td><td>Three separate FFTs (RASER, HSQC, mixer)</td></tr>
+<tr><td><code>AH.biquad</code>, <code>AH.response</code></td><td>Peak, shelf, band-pass, low- and high-pass filters, and their response for drawing</td><td>The filter maths in Processes and the mixer</td></tr>
+<tr><td><code>AH.loadWorklet</code></td><td>Start an AudioWorklet from source text</td><td>Start-up code in each page</td></tr>
+<tr><td><code>AH.protector</code>, <code>AH.protect</code> <span class="pill">v1.2</span></td><td>One speaker protection for every live page: 30 Hz high-pass, a limiter holding sustained level to about −16 dBFS RMS, a −3 dBFS ceiling and a half-second fade-in. The mixer runs it inside its DSP; the others add it as a small worklet stage with an on/off switch</td><td>Four different protections (mixer chain, Processes limiter, RASER soft clip only)</td></tr>
+<tr><td><code>AH.wav</code>, <code>AH.concat</code>, <code>AH.save</code></td><td>16-bit WAV of any channel count; save through the page's download permission, else a plain link</td><td>Three WAV writers and three save routines</td></tr>
+<tr><td><code>AH.views.round</code> <span class="pill">v1.1</span></td><td>The radial, octave-spiral and circular-spectrogram views of a spectrum</td><td>The copies in the mixer and the HSQC sonifier</td></tr>
+<tr><td><code>AH.pulse</code> <span class="pill">v1.1</span></td><td>Pulse and shape: finds the loudness period, describes it, draws the loudness and pulse-rate plots, picks the spectrogram turn</td><td>The copies in the mixer and the HSQC sonifier</td></tr>
+<tr><td><code>AH.flac</code>, <code>AH.wavFloat</code>, <code>AH.zip</code>, <code>AH.saveOrZip</code> <span class="pill">v1.2</span></td><td>Lossless export: FLAC (mono or stereo, 16 or 24 bit), 32-bit float WAV, zip, and saving that falls back to a zip when a file type is refused</td><td>The FLAC, float WAV and zip code in Processes and the zip writer in the mixer</td></tr>
+<tr><td><code>AH.scCol</code> <span class="pill">v1.1</span></td><td>The dark-to-amber-to-white colour map of every spectrogram</td><td>Three identical copies (mixer, HSQC, RASER)</td></tr>
+</tbody></table></div>
+<p style="margin-top:10px">The sound itself stays in each page. Audio runs in a worklet, which cannot read files from the page, so each page's DSP must remain self-contained.</p>
+<h3>Which page uses it</h3>
+<div class="tw"><table id="adopt"><thead><tr><th>Page</th><th>Engine</th><th>Theme</th><th>Helpers</th><th>FFT</th><th>Filters</th><th>Audio start / protection</th><th>WAV / save</th><th>Views / pulse</th></tr></thead><tbody></tbody></table></div>
+<h3>Changing the engine</h3>
+<ol class="steps">
+<li>Ask Claude to edit <code>ah-core.js</code> or <code>ah-core.css</code> in this hub and raise the version number at the top of both files.</li>
+<li>Republish the hub, then each page, with its <code>ah-core</code> files copied from the hub. Claude can do every page in one go.</li>
+<li>Add a line to the changelog below. Every page keeps its earlier versions, so any of them can be rolled back.</li>
+</ol>
+</section>
+
+<h2 class="sec" id="changelog">Changelog</h2>
+<section class="grp"><ul class="log" id="log"></ul></section>
+
+<h2 class="sec" id="audit">Audit</h2>
+<section class="grp">
+<p>Read on 30 November 2026 from the live version of each page. The Processes rows were updated on 4 December 2026.</p>
+<h3>What each page is</h3>
+<div class="tw"><table>
+<thead><tr><th>Page</th><th>Sound source</th><th>Runs</th><th>Size</th><th>Permissions</th></tr></thead>
+<tbody>
+<tr><td>Processes</td><td>Bare feedback loop: gain, 5 filter types, clip, 1-sample to 3 s delay (whole, allpass or cubic), noise floor; takes a track or live input; presets; records MP3, WAV, FLAC and lossless takes; saves the loop state</td><td>Live, worklet</td><td>about 77 KB, plus the MP3 encoder (156 KB) in its own file, loaded only when you save an MP3</td><td>db, user, downloads</td></tr>
+<tr><td>RASER</td><td>Multimode Maxwell–Bloch spin oscillator with chaos test (Lyapunov exponent)</td><td>Live, worklet</td><td>about 30 KB</td><td>downloads</td></tr>
+<tr><td>HSQC sonifier</td><td>¹H–¹⁵N HSQC FIDs (ubiquitin demo or your own Varian data) rendered to tones</td><td>Offline render, then playback</td><td>about 90 KB, plus the 1.4 MB demo FID in its own file</td><td>downloads</td></tr>
+<tr><td>TOCSY sonifier</td><td>Computed TOCSY mixing (exact spin dynamics, up to 11 spins per residue) from ubiquitin's published ¹H shifts (BMRB 68); each proton is a tone at its shift</td><td>Offline render, then playback</td><td>about 360 KB, of which 320 KB is the precomputed transfer data</td><td>downloads</td></tr>
+<tr><td>No-input mixer</td><td>UB1202-style mixer loop: 2 returns, 3 clip stages, 30-band EQs, about 40 effects, envelopes, presets</td><td>Live, worklet</td><td>about 170 KB (MP3 encoder now from cdnjs)</td><td>db, user, downloads</td></tr>
+</tbody></table></div>
+<h3>Where the code overlaps</h3>
+<div class="tw"><table>
+<thead><tr><th>Piece</th><th>Processes</th><th>RASER</th><th>HSQC</th><th>Mixer</th></tr></thead>
+<tbody>
+<tr><td>Lab-scope colour tokens</td><td class="y">copy</td><td class="y">copy</td><td class="y">copy</td><td class="y">copy</td></tr>
+<tr><td>Canvas sizing, theme colours</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
+<tr><td>FFT</td><td class="n">no</td><td class="y">own</td><td class="y">own</td><td class="y">own</td></tr>
+<tr><td>Biquad filters</td><td class="y">own</td><td class="n">no</td><td class="n">no</td><td class="y">own</td></tr>
+<tr><td>Feedback loop (gain, filters, tanh/hard clip, delay)</td><td class="y">core of it</td><td class="n">no</td><td class="n">no</td><td class="y">full version</td></tr>
+<tr><td>WAV writer and save</td><td class="y">WAV + MP3 + FLAC + float WAV + zip</td><td class="y">stereo</td><td class="y">mono</td><td class="y">stereo + MP3 + zip</td></tr>
+<tr><td>Presets (named, on the device and in your account)</td><td class="y">ported</td><td class="n">no</td><td class="n">no</td><td class="y">original</td></tr>
+<tr><td>Audio input (track, link, tab, mic)</td><td class="y">ported</td><td class="n">no</td><td class="n">no</td><td class="y">original</td></tr>
+<tr><td>Spectrum views (straight, radial, octave spiral, circular spectrogram)</td><td class="n">no</td><td class="n">no</td><td class="y">ported</td><td class="y">original</td></tr>
+<tr><td>Pulse and shape analysis (loudness rhythm, phase portrait)</td><td class="n">no</td><td class="n">no</td><td class="y">ported</td><td class="y">original</td></tr>
+<tr><td>Speaker protection</td><td class="y">limiter, −6 dBFS</td><td class="y">tanh + fade-in</td><td class="y">−20 dBFS RMS render</td><td class="y">full chain</td></tr>
+</tbody></table></div>
+<h3>Findings, most useful first</h3>
+<ol class="find">
+<li><b>Done in v1.1: the mixer and HSQC no longer carry copies of the same features.</b> The round spectrum views and the pulse-and-shape analysis now live in the engine, so a fix reaches both. The straight view and the phase portrait read different data on each page, so they stay with the page.</li>
+<li><b>Done in v1.2: lossless export is shared.</b> The FLAC encoder, float WAV and zip writer moved into the engine. The mixer, RASER and HSQC now have a Save FLAC button; the mixer's is 16-bit because it records at 16 bits, the others are 24-bit.</li>
+<li><b>Done in v1.2: one speaker protection everywhere.</b> The mixer's chain is now the engine's <code>AH.protector</code>, checked to give bit-identical output to the mixer's old code. Processes and RASER use it too, each with a Protect speakers switch. HSQC renders offline and normalises its clip, so it needs none.</li>
+<li><b>Done: the HSQC demo data is its own file.</b> The page is now about 90 KB; the 1.4 MB ubiquitin FID sits beside it as ubiquitin-hsqc-fid.txt and loads when the page opens.</li>
+<li><b>Done: the mixer's MP3 encoder now loads from cdnjs.</b> lamejs 1.2.1 was 156 KB of the page; it now comes from cdnjs, which artifacts are allowed to load, and MP3 export was tested after the change.</li>
+<li><b>Processes is the clean reference for the mixer's loop.</b> Its gain, clip and delay maths matches the mixer's loop, and its tone finder, which predicts where the loop can ring, is something the mixer lacks. That is a good feature to bring over.</li>
+<li><b>Two pages were published inside a second page shell.</b> Processes and the mixer each contained their own <code>&lt;!doctype&gt;&lt;html&gt;&lt;head&gt;</code> inside the page. Browsers tolerate it, but it is invalid HTML. Both are fixed now.</li>
+<li><b>Open: Processes now has its own copies of the mixer’s presets, audio input and MP3 export.</b> They were ported by hand on 4 December, so a fix in one will not reach the other. They are good candidates to move into the engine. The MP3 encoder is a second copy of lamejs 1.2.1, a file beside Processes, where the mixer loads it from cdnjs.</li>
+<li><b>Runtime versions differ.</b> The mixer is pinned to 0.2.98, RASER and HSQC to 0.2.99, and Processes is unpinned. This only matters if a later runtime change affects one of them.</li>
+</ol>
+<h3>Which page to build on</h3>
+<p>The <b>mixer</b> is the most developed page, with presets, effects and envelopes, and the most users would reach it first. <b>Processes</b> is the clearest statement of the loop maths and the best place to try out a new loop idea before it goes into the mixer. RASER and HSQC are separate instruments and only need the engine's shared parts.</p>
+</section>
+
+<p class="foot" id="foot"></p>
+</main>
+
+<script src="ah-core.js"></script>
+<script>
+'use strict';
+const ENGINE = '1.2.0';
+const P = [
+  { id: 'proc', name: 'Processes', full: 'Auto_hostile_processes', url: 'https://claude.ai/artifact/CjJ9h31r71vK1MKGEPHf5P',
+    what: 'The bare feedback loop: gain, five kinds of filter, one clip stage and a delay, feeding back into itself. Play a track or live input through it, save presets, and record to MP3, WAV or FLAC.',
+    status: 'Working', updated: '2026-12-04', ver: '1796420929-57a0', engine: ENGINE,
+    use: { theme: 1, helpers: 1, fft: 0, filters: 1, audio: 1, wav: 1 }, shape: 'sine' },
+  { id: 'raser', name: 'RASER', full: 'Auto_hostile RASER', url: 'https://claude.ai/artifact/1ZMBgt6EQic1xuJEYNi8SF',
+    what: 'A nuclear-spin feedback oscillator. Lines in one coil pull on each other, beat, and can turn chaotic.',
+    status: 'Working', updated: '2026-11-30', ver: '1795995660-14bd', engine: ENGINE,
+    use: { theme: 1, helpers: 1, fft: 1, filters: 0, audio: 1, wav: 1 }, shape: 'beat' },
+  { id: 'hsqc', name: 'HSQC sonifier', full: 'Auto_hostile HSQC sonifier', url: 'https://claude.ai/artifact/HR5ngiJZmAPYLf3iWsaHA8',
+    what: 'Turns a 2D ¹H–¹⁵N HSQC into sound from its raw FIDs. Each peak becomes one tone.',
+    status: 'Working', updated: '2026-11-30', ver: '1795995874-431c', engine: ENGINE,
+    use: { theme: 1, helpers: 1, fft: 0, filters: 0, audio: 0, wav: 1, views: 1 }, shape: 'fid' },
+  { id: 'tocsy', name: 'TOCSY sonifier', full: 'Auto_hostile TOCSY sonifier', url: 'https://claude.ai/artifact/Hn44c7yayUJoAbwugKg1RE',
+    what: 'Every residue of ubiquitin during TOCSY mixing: magnetisation flows from the amide proton into the side chain, and each proton sings at its own chemical shift.',
+    status: 'Working', updated: '2026-11-30', ver: '1796043674-f3ab', engine: ENGINE,
+    use: { theme: 1, helpers: 1, fft: 1, filters: 0, audio: 0, wav: 1, views: 0 }, shape: 'tocsy' },
+  { id: 'mix', name: 'No-input mixer', full: 'No-input mixer', url: 'https://claude.ai/artifact/Fqvi9KPNHE6hpiqEc5XwfQ',
+    what: 'A UB1202-style mixer feeding back into itself, with three clip stages, 30-band EQs, effects, envelopes and presets.',
+    status: 'Work in progress', updated: '2026-11-30', ver: '1795995655-4360', engine: ENGINE,
+    use: { theme: 1, helpers: 1, fft: 0, filters: 0, audio: 1, wav: 1, views: 1 }, shape: 'clip' },
+];
+const LOG = [
+  { d: '2026-12-04', w: 'Processes', t: 'Version 13 (1796420929-57a0): gains a Save FLAC button (24-bit, lossless) and, like the mixer, puts MP3, WAV and FLAC in a zip by itself when Claude refuses the file type. Built on version 12.' },
+  { d: '2026-12-04', w: 'Processes', t: 'Version 12 (1796420666-c85e): audio can be played through the loop. Load a track, paste an audio link, capture a browser tab or open a mic; the last two work only where the browser allows them, and Claude\u2019s page frame probably blocks them, as on the mixer. The input joins just after the Gain knob, with one level into the loop and one straight to the output. Presets: named, kept on the device and in your account, export and import, and they never change the volume. Record now saves MP3 (128, 192 or 320 kbps), WAV and the lossless take, with a Pack in a ZIP option. State files are now version 4 and carry the input levels; older ones still load. Version 11 only added the db and user permissions. Built on version 10.' },
+  { d: '2026-12-04', w: 'Processes', t: 'Version 10 (1796398696-a489): the delay can sit between whole samples, with Allpass (short loops) or Cubic (echoes and sweeps) and an optional smoothing glide, plus an exact-delay box. Tune to a pitch works out the delay for a note or frequency, counting every filter\u2019s timing, and Fine-tune listens to the loop and nudges it. Whole samples stays the default and is bit-identical to version 9. State files are version 3 and older ones load as whole samples. Built on version 9.' },
+  { d: '2026-12-03', w: 'Processes', t: 'Version 9 (1796302609-8bcf): the delay now runs from 1 sample to 3 seconds (was 20 ms), so the loop goes from pitched tones through a rough blur to echoes and rhythm. Above 50 ms the tone finder says where repeats grow or fade instead of predicting tones. Saved states hold up to 3 s of loop memory; older state files and takes still load, with the delay converted to the same length. Built on version 8.' },
+  { d: '2026-11-30', w: 'TOCSY sonifier', t: 'Version 6 (1796043674-f3ab): moved to engine v1.2.0. Its theme, helpers, FFT, spectrogram colour map, WAV writer and save now come from the engine, and it gains a Save FLAC button (24-bit). Built on version 5 from another session, so its shorter chart label is kept.' },
+  { d: '2026-11-30', w: 'TOCSY sonifier', t: 'Added to the hub (version 1795998360-545c). Built in another session on the same lab-scope look, but with its own copy of the theme and its own WAV save; not on the engine yet.' },
+  { d: '2026-11-30', w: 'HSQC sonifier', t: 'Version 11: the ubiquitin demo FID moved out of the page into ubiquitin-hsqc-fid.txt beside it (base64, because artifacts do not serve raw binary files). The page dropped from 1.5 MB to about 90 KB; processing gives the same 99 peaks and the same sound.' },
+  { d: '2026-11-30', w: 'Engine', t: 'Engine v1.2.0: one speaker protection for every live page (the mixer’s chain, checked bit-identical), and lossless export (FLAC, float WAV, zip). Pages republished: mixer 52, HSQC 10, RASER 5, Processes 8.' },
+  { d: '2026-11-30', w: 'No-input mixer', t: 'Version 52: protection now comes from the engine (same sound, checked bit-identical). New Save FLAC button: 16-bit, a lossless copy of the recording at about 43% of the WAV size.' },
+  { d: '2026-11-30', w: 'RASER', t: 'Version 5: gains the shared speaker protection with a Protect speakers switch, and a Save FLAC button (24-bit stereo).' },
+  { d: '2026-11-30', w: 'Processes', t: 'Version 8: its limiter is replaced by the shared protection (adds the 30 Hz high-pass, RMS limiter, ceiling and fade-in). Takes are made with the engine’s FLAC, float WAV and zip; same files as before.' },
+  { d: '2026-11-30', w: 'HSQC sonifier', t: 'Version 10: new Save FLAC button (24-bit mono) next to Save WAV.' },
+  { d: '2026-11-30', w: 'Engine', t: 'Engine v1.1.0: the round spectrum views, the pulse-and-shape analysis and plots, and the spectrogram colour map moved into the engine. All four pages republished with it: mixer 51, HSQC 9, RASER 4, Processes 7.' },
+  { d: '2026-11-30', w: 'No-input mixer', t: 'Version 51: radial, octave-spiral and circular views, and pulse and shape, now come from the engine.' },
+  { d: '2026-11-30', w: 'HSQC sonifier', t: 'Version 9: same views and pulse analysis as the mixer, now from the engine. The pulse period is now refined over several repeats, as the mixer already did, and the text also gives pulses per minute.' },
+  { d: '2026-11-30', w: 'No-input mixer', t: 'Version 50 (1795994602-5746): moved to engine v1.0.0. Sound, presets and effects unchanged. The MP3 encoder (lamejs 1.2.1) now loads from cdnjs instead of sitting inside the page, so the page dropped from 325 KB to about 170 KB. Extra page shell removed.' },
+  { d: '2026-11-30', w: 'HSQC sonifier', t: 'Version 8 (1795994554-6dcc): moved to engine v1.0.0. Processing and sound unchanged; its theme, helpers, WAV writer and save now come from the engine.' },
+  { d: '2026-11-30', w: 'Engine', t: 'Engine v1.0.0 created in this hub: theme, helpers, FFT, filters, audio start-up, speaker limiter, WAV and save.' },
+  { d: '2026-11-30', w: 'Processes', t: 'Version 6 (1795994076-46a8): moved to engine v1.0.0. Sound, controls and recording unchanged; its theme, helpers, filter response, start-up, speaker limiter and save now come from the engine. Extra page shell removed.' },
+  { d: '2026-11-30', w: 'RASER', t: 'Version 3 (1795993967-647f): moved to engine v1.0.0. Sound and controls unchanged; its theme, FFT, WAV writer and save now come from the engine.' },
+  { d: '2026-11-30', w: 'Processes', t: 'Record and save added in another session (1795993480-eccf): takes as a zip with 32-bit float WAV, 24-bit FLAC and the loop state at the first sample; save and load the full loop state.' },
+  { d: '2026-11-28', w: 'RASER', t: 'Last version before the engine (1795830985-b006).' },
+  { d: '2026-11-28', w: 'Processes', t: 'Last version before the engine (1795828739-5166).' },
+  { d: '2026-11-27', w: 'HSQC sonifier', t: 'Last version before the engine (1795809851-6e25).' },
+  { d: '2026-11-27', w: 'No-input mixer', t: 'Last version before the engine (1795796923-d58a).' },
+];
+const $ = (id) => document.getElementById(id);
+const fmtD = (s) => new Date(s + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+// project cards
+for (const p of P) {
+  const c = document.createElement('article'); c.className = 'card';
+  c.innerHTML = '<canvas role="img"></canvas><div class="row"><h3></h3></div><p></p><dl class="meta"></dl>';
+  const cv = c.querySelector('canvas'); cv.dataset.shape = p.shape; cv.setAttribute('aria-label', 'Sketch of the ' + p.name + ' waveform');
+  c.querySelector('h3').textContent = p.name;
+  const row = c.querySelector('.row');
+  const pe = document.createElement('span'); pe.className = 'pill' + (p.engine ? ' on' : ''); pe.textContent = p.engine ? 'Engine v' + p.engine : 'Not on the engine yet'; row.appendChild(pe);
+  const ps = document.createElement('span'); ps.className = 'pill'; ps.textContent = p.status; row.appendChild(ps);
+  c.querySelector('p').textContent = p.what;
+  const dl = c.querySelector('dl');
+  const add = (k, v, link) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; if (link) { const a = document.createElement('a'); a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; a.className = 'open'; a.textContent = v; dd.appendChild(a); } else dd.textContent = v; dl.append(dt, dd); };
+  add('Updated', fmtD(p.updated)); add('Version', p.ver); add('Open', p.full, true);
+  $('cards').appendChild(c);
+}
+// adoption table
+for (const p of P) {
+  const tr = document.createElement('tr'), cell = (t, on) => { const td = document.createElement('td'); td.textContent = t; if (on != null) td.className = on ? 'y' : 'n'; tr.appendChild(td); };
+  cell(p.name); cell(p.engine ? 'v' + p.engine : 'not yet', !!p.engine);
+  ['theme', 'helpers', 'fft', 'filters', 'audio', 'wav', 'views'].forEach((k) => cell(p.use[k] ? 'yes' : '–', !!p.use[k]));
+  $('adopt').tBodies[0].appendChild(tr);
+}
+// changelog
+for (const e of LOG) {
+  const li = document.createElement('li'), tm = document.createElement('time'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span');
+  tm.dateTime = e.d; tm.textContent = fmtD(e.d); b.textContent = e.w; s.textContent = ' ' + e.t; d.append(b, s); li.append(tm, d); $('log').appendChild(li);
+}
+
+// waveform sketches, drawn with the engine
+function sketch() {
+  document.querySelectorAll('.card canvas').forEach((cv) => {
+    const [g, w, h, r] = AH.fit(cv), sh = cv.dataset.shape, mid = h / 2, amp = h * 0.38;
+    g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = r; g.beginPath(); g.moveTo(0, mid); g.lineTo(w, mid); g.stroke();
+    g.strokeStyle = AH.css('--trace') || '#f2b632'; g.lineWidth = 1.5 * r; g.beginPath();
+    for (let x = 0; x <= w; x++) {
+      const t = x / w; let y;
+      if (sh === 'sine') y = Math.sin(t * 2 * Math.PI * 6);
+      else if (sh === 'beat') y = Math.sin(t * 2 * Math.PI * 22) * Math.cos(t * 2 * Math.PI * 1.5);
+      else if (sh === 'fid') y = Math.exp(-((t * 4) % 1) * 4) * Math.sin(t * 2 * Math.PI * 40);
+      else if (sh === 'tocsy') { const s = Math.sin(Math.PI * t * 1.5) ** 2; y = (1 - s) * Math.sin(t * 2 * Math.PI * 30) + s * 0.6 * (Math.sin(t * 2 * Math.PI * 11) + Math.sin(t * 2 * Math.PI * 17)) / 1.2; }
+      else { const v = 2.6 * Math.sin(t * 2 * Math.PI * 5) + 0.4 * Math.sin(t * 2 * Math.PI * 23); y = Math.max(-1, Math.min(1, v)); }
+      const py = mid - y * amp; x ? g.lineTo(x, py) : g.moveTo(x, py);
+    }
+    g.stroke();
+  });
+}
+if (window.AH) {
+  $('engrun').textContent = 'This page runs on engine v' + AH.version; $('engrun').className = 'pill on';
+  sketch(); addEventListener('resize', sketch);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', sketch);
+  new MutationObserver(sketch).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+} else {
+  $('engrun').textContent = 'The engine file did not load on this page';
+}
+$('foot').textContent = 'Hub for engine v' + ENGINE + '. Every page keeps its full version history, so earlier versions can be restored.';
+</script>
+

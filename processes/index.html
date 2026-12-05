@@ -1,0 +1,863 @@
+<title>Auto_hostile_processes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="ah-core.css">
+<style>
+/* Shared look comes from ah-core.css (Auto_hostile engine). Only what is this page's own is below. */
+main{padding-bottom:40px}
+.brand{font-size:clamp(1.6rem,7vw,2.6rem);overflow-wrap:anywhere}
+h1{font-size:1.5rem;margin:0 0 8px}
+.sub{margin:0 0 14px;max-width:62ch}
+.grp p{margin:0 0 10px;color:var(--mute);font-size:.92rem;max-width:70ch}
+.c output{color:var(--mute)}
+canvas{height:190px;touch-action:none}
+#eq{height:240px;cursor:crosshair}
+canvas.mini{height:170px;margin:0 0 10px}
+.bar{gap:8px}
+#st{color:var(--mute);margin:6px 0 14px;min-height:1.4em}
+.read{font-variant-numeric:tabular-nums;color:var(--ink);font-size:.95rem;margin:8px 0 0}
+.warn{border-left:3px solid var(--acc);padding:6px 12px;margin:0 0 14px;color:var(--ink);background:var(--panel);border-radius:0 6px 6px 0}
+.dia{width:100%;height:auto;display:block;margin:4px 0 14px}
+.d-box{fill:var(--panel);stroke:var(--mute);stroke-width:1}.d-loop{fill:var(--loop);fill-opacity:.18;stroke:var(--loop);stroke-width:1}
+.d-t{fill:var(--ink);font:600 14px system-ui,sans-serif}.d-s{fill:var(--mute);font:12px system-ui,sans-serif}
+.d-a{fill:none;stroke:var(--mute);stroke-width:1.4}.d-ah{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.scs{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media (max-width:640px){.scs{grid-template-columns:1fr}}
+.tsub{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}.tsub:first-of-type{border-top:0;margin-top:6px;padding-top:0}.tsub h3{font-size:1rem;font-weight:600;margin:0 0 2px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.tsub h3 label{font-weight:400;font-size:.92rem;color:var(--mute);display:flex;gap:6px;align-items:center}
+.c select{grid-column:1/-1;font:inherit;padding:4px}
+.cap{font-size:.85rem;color:var(--mute);margin:4px 0 0}
+.file{position:relative;display:inline-block;font:inherit;font-weight:500;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px 14px;cursor:pointer}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.url{flex:1 1 220px;min-width:0;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink)}
+.c input[type=number],.bar input[type=text]{font:inherit;padding:6px 8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:4px}
+</style>
+<main>
+<div class="brand">Auto_hostile_processes</div>
+<h1>The bare feedback loop</h1>
+<p class="sub">The simplest loop that sings: gain, filters, one clip stage and a delay, feeding back into itself. A whisper of noise gives it something to grow from. No mixer, no channels, nothing else in the way. You can also play a track or a live input through it. Like real hardware, it passes nothing below about 10 Hz or above about 18 kHz.</p>
+<section class="grp"><h2>What it's doing</h2>
+<div class="scs"><div><canvas id="spe" aria-label="Spectrum"></canvas><p class="cap">Spectrum, 20 Hz to 20 kHz</p></div><div><canvas id="sco" aria-label="Waveform"></canvas><p class="cap">Waveform, locked to the strongest tone</p></div></div>
+<p class="read" id="meas">Not running.</p></section>
+<p class="warn">Feedback can jump from silent to full scale in a split second. Start with the volume low. Protect speakers adds the same protection as every Auto_hostile page: a 30 Hz high-pass, a limiter that holds sustained level to about −16 dBFS RMS, a −3 dBFS ceiling and a half-second fade-in.</p>
+
+<div class="bar"><button id="go">Start</button><button id="kick" class="alt" disabled>Kick</button><label class="chk"><input type="checkbox" id="prot" checked> Protect speakers</label></div>
+<p id="st">Press Start. The loop begins from noise, so it may take a moment to grow.</p>
+<section class="grp" id="insec"><h2>Input</h2><p>Play a track, a link, a browser tab or a mic through the loop. It joins the loop just after the Gain knob, so Gain doesn't change how loud it is, and goes on through the filters and the clip. <b>Input into the loop</b> is how much goes in. <b>Input straight to output</b> also lets you hear it untouched; that part never enters the loop. Both come before the volume and Protect speakers, and Record captures them. Stereo is mixed down to mono.</p>
+<div class="g"><div class="c"><label for="inl">Input into the loop</label><output id="inlv"></output><input type="range" id="inl" min="-60" max="12" step="0.5"></div>
+<div class="c"><label for="ind">Input straight to output</label><output id="indv"></output><input type="range" id="ind" min="-60" max="6" step="0.5"></div></div>
+<div class="bar"><label class="file">Load a track<input type="file" id="trkf" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac"></label><button id="trkplay" class="alt" disabled>Play track</button><label class="chk"><input type="checkbox" id="trklp" checked> Loop track</label></div>
+<div class="bar"><input class="url" id="url" type="url" placeholder="Paste a YouTube, Spotify or audio link" aria-label="Link"><button id="open" class="alt">Open link</button></div>
+<div class="bar"><button id="cap" class="alt">Capture tab audio</button><button id="mic" class="alt">Line / mic input</button><button id="stopl" class="alt" disabled>Stop input</button></div>
+<p class="cap">YouTube and Spotify don’t hand their audio to a web page, so a link can’t be read directly. Open the link, start it playing, then press Capture tab audio, pick that tab and tick “Share tab audio”. This works live in desktop Chrome or Edge, and nothing is recorded. Line / mic input takes a cable or a system loopback instead; use headphones with a mic.</p>
+<p class="read" id="ist">No input yet. Load a track, or pick a live input.</p><p class="read" id="inm">No input is playing.</p></section>
+
+<section class="grp" id="presec"><h2>Presets</h2><p>Set the knobs, name the setting and press Save. Pick it from the menu later to bring the same loop back, for example to put it on a different track. A preset holds every knob on this page: gain, filters, clip, delay, noise and the two input levels. It never changes the volume or Protect speakers, and it does not hold what is inside the loop (Save state does that).</p>
+<div class="bar"><label class="chk">Preset <select id="psel"></select></label><button id="pplay">Play preset</button><input class="url" id="pname" type="text" maxlength="40" placeholder="Name this setting" aria-label="Preset name"><button id="psave">Save</button><button id="pdel" class="alt">Delete</button><button id="pexp" class="alt">Export</button><label class="file">Import<input type="file" id="pimp" accept=".json,application/json"></label></div>
+<p id="pstat" class="sub"></p></section>
+
+<section class="grp" id="recsec"><h2>Record and save</h2><p>Record captures what the loop puts out, before the volume and speaker protection, in mono. Anything you play through an input is part of it. When you stop, save an MP3, a WAV (16-bit) or a FLAC (24-bit, lossless), or a lossless take: a zip with a 32-bit float WAV (a bit-exact copy of what the engine made), a 24-bit FLAC and the loop's state at the first sample. In Claude a page can only hand over a few file types, and MP3, WAV and FLAC are not among them, so the page puts them in a zip for you. Tick Pack in a ZIP to zip them anyway.</p>
+<div class="bar"><button id="recb" disabled>Record</button><label class="chk">MP3 quality <select id="rkb"><option value="128">128 kbps</option><option value="192" selected>192 kbps</option><option value="320">320 kbps</option></select></label></div>
+<div class="bar"><button id="mp3b" class="alt" disabled>Save MP3</button><button id="wavb" class="alt" disabled>Save WAV</button><button id="flacb" class="alt" disabled>Save FLAC</button><button id="takeb" class="alt" disabled>Save lossless take</button><label class="chk"><input type="checkbox" id="rzip"> Pack in a ZIP</label></div>
+<p>Save state stores the knobs plus everything inside the loop: the delay buffer, each filter's memory, the in-between delay's memory and the noise generator's position. Load state brings back that exact moment, bit for bit, at the same sample rate, as long as no input is playing (the input's audio is not stored).</p>
+<div class="bar"><button id="svb" class="alt">Save state</button><button id="ldb" class="alt">Load state</button><input type="file" id="ldf" accept=".json,application/json" hidden></div>
+<p class="read" id="recs">Start the loop to record.</p></section>
+<svg class="dia" viewBox="0 0 680 170" role="img" aria-labelledby="dt dd"><title id="dt">The loop</title><desc id="dd">Noise is added to the signal coming back from the delay. It passes the gain; any input you play in is added just after that. Then it passes the 30-band equaliser and the clip stage. The clipped signal goes to the speakers and also into the delay, which feeds it back to the start.</desc>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" class="d-ah"/></marker></defs>
+<text class="d-s" x="70" y="22" text-anchor="middle">Noise</text><line class="d-a" x1="70" y1="30" x2="70" y2="53" marker-end="url(#ar)"/>
+<circle class="d-box" cx="70" cy="70" r="14"/><text class="d-t" x="70" y="75" text-anchor="middle">+</text>
+<line class="d-a" x1="84" y1="70" x2="118" y2="70" marker-end="url(#ar)"/>
+<rect class="d-loop" x="120" y="48" width="110" height="44" rx="8"/><text class="d-t" x="175" y="75" text-anchor="middle">Gain</text>
+<line class="d-a" x1="230" y1="70" x2="238" y2="70"/><circle class="d-box" cx="247" cy="70" r="9"/><text class="d-t" x="247" y="75" text-anchor="middle">+</text><line class="d-a" x1="256" y1="70" x2="268" y2="70" marker-end="url(#ar)"/><text class="d-s" x="247" y="22" text-anchor="middle">Input</text><line class="d-a" x1="247" y1="30" x2="247" y2="59" marker-end="url(#ar)"/>
+<rect class="d-loop" x="270" y="48" width="140" height="44" rx="8"/><text class="d-t" x="340" y="75" text-anchor="middle">30-band EQ</text>
+<line class="d-a" x1="410" y1="70" x2="448" y2="70" marker-end="url(#ar)"/>
+<rect class="d-loop" x="450" y="48" width="100" height="44" rx="8"/><text class="d-t" x="500" y="75" text-anchor="middle">Clip</text>
+<line class="d-a" x1="550" y1="70" x2="618" y2="70" marker-end="url(#ar)"/><text class="d-s" x="622" y="74">Out</text>
+<path class="d-a" d="M585 70 L585 140 L405 140" marker-end="url(#ar)"/>
+<rect class="d-loop" x="270" y="120" width="132" height="40" rx="8"/><text class="d-t" x="336" y="145" text-anchor="middle">Delay</text>
+<path class="d-a" d="M270 140 L70 140 L70 87" marker-end="url(#ar)"/>
+</svg>
+
+<section class="grp"><h2>Gain</h2><p>How much the signal is boosted on each trip round. Added to the EQ curve below, it decides whether the loop rings at all: where the total stays under 0 dB, nothing grows.</p>
+<div class="g"><div class="c"><label for="gain">Gain</label><output id="gainv"></output><input type="range" id="gain" min="-24" max="12" step="0.1"></div></div></section>
+
+<section class="grp" id="filt"><h2>Filtering options</h2><p>Five ways to choose which tones the loop favours. Each one has its own switch, and you can use any mix of them. They all sit in the loop before the clip, so their order makes no difference to the sound. None of them adds latency: they all work sample by sample, so one trip round the loop takes exactly what the delay knob says. Every filter does shift the timing of frequencies near its edges a little (its phase), which is why a tone often sits slightly off the frequency you set. The tone finder takes that into account.</p>
+<div class="tsub"><h3>Three-band EQ <label><input type="checkbox" id="b3on"> On</label></h3><p>The usual mixer EQ, as on the UB1202: a low shelf at 80 Hz, a wide mid at 2.5 kHz and a high shelf at 12 kHz, each ±15 dB. Broad strokes: it favours whole regions, not single notes.</p><canvas class="mini" id="b3c" role="img" aria-label="Response of the three-band EQ, with the total loop gain"></canvas><div class="g" id="b3g"></div></div>
+<div class="tsub"><h3>30-band equaliser <label><input type="checkbox" id="eqon" checked> On</label></h3><p>Picks which tones can grow. Drag across the graph to draw a curve, double-click a band to reset it, or focus the graph and use the arrow keys (Shift for bigger steps, 0 to reset). The amber line is the total gain round the loop: the gain knob and every filter that is on, not just this one. The purple dots mark where a tone can ring: the gain is above 0 dB there and the trip round lines up with itself. The biggest dot usually wins. When lots of dots are above 0 dB at once, they fight, and the sound can turn rough or chaotic instead of settling on one tone.</p>
+<canvas id="eq" tabindex="0" aria-label="30-band equaliser. Arrow keys pick a band and change it."></canvas>
+<div class="bar"><button class="alt" data-p="flat">Flat</button><button class="alt" data-p="one">One tone</button><button class="alt" data-p="two">Two tones</button><button class="alt" data-p="low">Low and buzzy</button><button class="alt" data-p="rnd">Random</button></div><p class="cap">The preset buttons change only the 30-band and the gain.</p>
+<p class="read" id="eqr"></p><p class="read" id="pred"></p></div>
+<div class="tsub"><h3>Parametric EQ <label><input type="checkbox" id="pqon"> On</label></h3><p>Three bands you place yourself: frequency, gain and width. A narrow band (high Q) picks out one exact tone with nothing spilling into its neighbours; a wide one (low Q) leans on a whole area. Cut with a narrow band to stop one tone from winning.</p><canvas class="mini" id="pqc" role="img" aria-label="Response of the parametric EQ, with the total loop gain"></canvas><div class="g" id="pqg"></div></div>
+<div class="tsub"><h3>Band-pass <label><input type="checkbox" id="bpon"> On</label></h3><p>Lets through one band and cuts everything else, more steeply the higher the Q. At its centre it neither boosts nor cuts, so the gain knob alone decides whether that tone rings. High Q gives the purest single tones; sweep the frequency to move the tone. High up, with a narrow band, it needs a little extra gain: even a one-sample trip pulls the tone slightly off the centre, where a narrow band is already cutting.</p><canvas class="mini" id="bpc" role="img" aria-label="Response of the band-pass, with the total loop gain"></canvas><div class="g" id="bpg"></div></div>
+<div class="tsub"><h3>Resonant filter <label><input type="checkbox" id="rson"> On</label></h3><p>A synth-style filter. Low-pass keeps what is below the cutoff and cuts what is above; high-pass the opposite. Resonance adds a peak at the cutoff. In this loop that peak is a quarter-turn out of step (a low-pass lags there, a high-pass runs ahead), so the loop doesn't simply sing at the cutoff. A high-pass sings a little above it on its own. A low-pass on its own sings well below it, and rings near the cutoff only once the delay lines one of its tones up there (try half a millisecond or more). Low resonance just darkens or thins the sound.</p><canvas class="mini" id="rsc" role="img" aria-label="Response of the resonant filter, with the total loop gain"></canvas><div class="g" id="rsg"></div></div>
+</section>
+
+<section class="grp"><h2>Clip</h2><p>Stops the loop growing forever. As the tone gets louder the clip squashes it, until it settles at exactly 0 dB round the loop. Soft gives a rounder tone; hard adds harmonics and buzz, and the EQ decides which of them survive.</p>
+<div class="g"><div class="c"><label for="hard">Hardness</label><output id="hardv"></output><input type="range" id="hard" min="0" max="1" step="0.01"></div></div></section>
+
+<section class="grp"><h2>Delay</h2><p>How long one trip round takes, from 1 sample up to 3 seconds. At 1 sample the loop is as short as it can be and sings near the band you boost, a little below it. Up to about 30 ms, longer delays add evenly spaced tones (one every 1000 ÷ delay-in-ms Hz), and the filters pick among them. From about 30 to 100 ms the tones crowd together into a rough blur. Beyond that you hear separate repeats: echoes, then rhythm, each one passing the filters and the clip again. By default it moves in whole samples; the options below it allow in-between values.</p>
+<div class="g"><div class="c"><label for="dly">Delay</label><output id="dlyv"></output><input type="range" id="dly" min="0" max="1" step="0.001"></div>
+<div class="c"><label for="dlys">Exact delay (samples)</label><output></output><input type="number" id="dlys" min="1" step="any" inputmode="decimal"></div></div>
+<div class="tsub"><h3>In-between delays</h3><p>Whole samples is the default, and what every state saved before these options was made with. It is exact, but a tone's pitch is the sample rate divided by the length of one trip, so a whole sample is a big step at high pitches. At 440 Hz the nearest whole sample can be up to about 8 cents out, at 3.5 kHz up to about 60 (100 cents is a semitone).</p>
+<p><b>Allpass</b> adds a fraction of a sample without changing the loudness of any frequency. It suits short loops that should ring on one pitch. <b>Cubic</b> reads between the stored samples instead. It suits echoes and sweeps, and it dulls the highs a little: nothing you would notice below 4 kHz, but at half-sample positions about 1 dB less at 12 kHz and 3 dB less at 16 kHz. Allpass needs a delay of at least 1.5 samples and cubic at least 2; below that the delay stays whole.</p>
+<p><b>Smooth knob moves</b> makes the delay glide to its new value instead of jumping: it covers most of a small move in about a tenth of a second and never moves faster than a quarter of a sample per sample. It sounds like a tape speeding up or slowing down. It only does something with Allpass or Cubic.</p>
+<div class="g"><div class="c"><label for="ip">Delay precision</label><output></output><select id="ip"><option value="0">Whole samples (as before)</option><option value="1">Allpass (short loops)</option><option value="2">Cubic (echoes, sweeps)</option></select></div>
+<label class="chk" for="smo"><input type="checkbox" id="smo"> Smooth knob moves</label></div></div>
+<div class="tsub"><h3>Tune to a pitch</h3><p>Type a frequency (440) or a note (A4, C#3, Bb2). The page works out the delay that makes one trip round the loop fit whole cycles of that pitch, counting the timing shift of every filter that is on, and sets the delay to it. The loop only rings there if its gain at that pitch is above 0 dB, so boost a band near it. If you change a filter afterwards, press Tune again, because filters shift the timing. Fine-tune listens to the running loop, measures its pitch and nudges the delay until it matches. That catches what the page cannot know in advance, such as the clip pulling the pitch a little. It needs the loop running, with Allpass or Cubic.</p>
+<div class="bar"><input type="text" id="tunef" placeholder="440 or A4" value="440" size="9" aria-label="Pitch to tune to, in hertz or as a note"><button id="tuneb">Tune</button><button class="alt" id="fineb">Fine-tune by measuring</button></div>
+<p class="read" id="tuner"></p></div></section>
+
+<section class="grp"><h2>Noise and output</h2><p>The noise is the hiss every tone grows from; real hardware always has some. Kick adds a short burst to wake the loop up. The volume only changes what you hear, not the loop.</p>
+<div class="g"><div class="c"><label for="noise">Noise</label><output id="noisev"></output><input type="range" id="noise" min="-120" max="-40" step="1"></div>
+<div class="c"><label for="vol">Volume</label><output id="volv"></output><input type="range" id="vol" min="-60" max="0" step="0.5"></div></div></section>
+
+</main>
+<script src="ah-core.js"></script>
+<script>
+if(!window.AH)document.getElementById('st').textContent='The page could not load its engine file (ah-core.js). Reload the page.';
+// ---------- engine (runs in an AudioWorklet; also usable directly) ----------
+// Self-contained on purpose: the worklet cannot see ah-core.js.
+function makeDSP(sr,post){
+  post=post||function(){};
+  var MAXD=Math.ceil(sr*3.05)+4,buf=new Float32Array(MAXD),w=0;
+  var GF=[25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000];
+  function bq(f,g,q){
+    var A=Math.pow(10,g/40),wv=2*Math.PI*Math.min(f,sr*0.45)/sr,cs=Math.cos(wv),sn=Math.sin(wv),al=sn/(2*q);
+    var a0=1+al/A;return [(1+al*A)/a0,-2*cs/a0,(1-al*A)/a0,-2*cs/a0,(1-al/A)/a0];
+  }
+  function lp(f,q){var wv=2*Math.PI*f/sr,cs=Math.cos(wv),al=Math.sin(wv)/(2*q),a0=1+al;return [(1-cs)/2/a0,(1-cs)/a0,(1-cs)/2/a0,-2*cs/a0,(1-al)/a0];}
+  var LPC=lp(Math.min(18000,sr*0.4),0.707),L1=0,L2=0;
+  var NF=38,ID=[1,0,0,0,0],C=[],Z1=new Float64Array(NF),Z2=new Float64Array(NF);for(var i=0;i<NF;i++)C.push(ID);
+  function filt(t,f,g,q){ // t: pk peaking, ls/hs shelves, bp band-pass (0 dB at centre), lp/hp resonant
+    var A=Math.pow(10,g/40),wv=2*Math.PI*Math.min(Math.max(f,5),sr*0.45)/sr,cs=Math.cos(wv),sn=Math.sin(wv),al=sn/(2*q),b0,b1,b2,a0,a1,a2;
+    if(t==='pk')return bq(f,g,q);
+    if(t==='bp'){b0=al;b1=0;b2=-al;a0=1+al;a1=-2*cs;a2=1-al;}
+    else if(t==='lp'){b0=(1-cs)/2;b1=1-cs;b2=b0;a0=1+al;a1=-2*cs;a2=1-al;}
+    else if(t==='hp'){b0=(1+cs)/2;b1=-(1+cs);b2=b0;a0=1+al;a1=-2*cs;a2=1-al;}
+    else{var sq=2*Math.sqrt(A)*(sn/2*Math.SQRT2);
+      if(t==='ls'){b0=A*((A+1)-(A-1)*cs+sq);b1=2*A*((A-1)-(A+1)*cs);b2=A*((A+1)-(A-1)*cs-sq);a0=(A+1)+(A-1)*cs+sq;a1=-2*((A-1)+(A+1)*cs);a2=(A+1)+(A-1)*cs-sq;}
+      else{b0=A*((A+1)+(A-1)*cs+sq);b1=-2*A*((A-1)+(A+1)*cs);b2=A*((A+1)+(A-1)*cs-sq);a0=(A+1)-(A-1)*cs+sq;a1=2*((A-1)-(A+1)*cs);a2=(A+1)-(A-1)*cs-sq;}}
+    return [b0/a0,b1/a0,b2/a0,a1/a0,a2/a0];
+  }
+  function build(F){ // 0-29 the 30-band, 30-32 three-band, 33-35 parametric, 36 band-pass, 37 resonant
+    var L=[],i;
+    for(i=0;i<30;i++)L.push(F.eqOn&&Math.abs(F.eq[i])>=0.05?bq(GF[i],F.eq[i],4.3):ID);
+    var b=F.b3;L.push(b.on&&b.lo?filt('ls',80,b.lo,0.7):ID,b.on&&b.mid?filt('pk',2500,b.mid,0.9):ID,b.on&&b.hi?filt('hs',12000,b.hi,0.7):ID);
+    for(i=0;i<3;i++){var q=F.pq.b[i];L.push(F.pq.on&&Math.abs(q[1])>=0.05?filt('pk',q[0],q[1],q[2]):ID);}
+    L.push(F.bp.on?filt('bp',F.bp.f,0,F.bp.q):ID);
+    L.push(F.rs.on?filt(F.rs.t,F.rs.f,0,F.rs.q):ID);
+    return L;
+  }
+  var g=1,gt=1,h=0.3,D=1,nz=0,kick=0,hpx=0,hpy=0,hpa=Math.exp(-2*Math.PI*10/sr),seed=22222;
+  // delay precision: IP 0 whole samples (D), 1 allpass, 2 cubic. Tt is the wanted delay in samples, Ts the one in use (glides when SM is on), yp the allpass memory, TF the pitch the allpass is tuned for.
+  var IP=0,Tt=1,Ts=1,yp=0,SM=0,TF=0,smk=1-Math.exp(-1/(0.03*sr)),SLEW=0.25;
+  function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296*2-1;}
+  function set(p){
+    if(p.gain!=null)gt=Math.pow(10,p.gain/20);
+    if(p.hard!=null)h=p.hard;
+    if(p.dly!=null)D=Math.max(1,Math.min(MAXD-2,Math.round(p.dly)));
+    if(p.T!=null)Tt=Math.max(1,Math.min(MAXD-8,+p.T||1));
+    if(p.ip!=null){var m=p.ip|0;if(m<0||m>2)m=0;if(m!==IP){IP=m;Ts=Tt;yp=0;}} // after T, so a mode change starts from the new delay, not a glide from the old one
+    if(p.sm!=null)SM=p.sm?1:0;
+    if(p.tf!=null)TF=p.tf>0?+p.tf:0;
+    if(p.noise!=null)nz=p.noise<=-120?0:Math.pow(10,p.noise/20);
+    if(p.flt)C=build(p.flt);
+    if(p.kick)kick=Math.round(sr*0.05);
+  }
+  function at(k){k=w-k;if(k<0)k+=MAXD;return buf[k];} // the sample written k steps ago (1 = the latest)
+  // First-order allpass (a+z^-1)/(1+a z^-1): d samples of delay at low frequencies, or exactly d at the pitch tf (Hz) when one is given.
+  function apCoef(d,tf){
+    var a=(1-d)/(1+d);
+    if(tf>0&&tf<sr*0.3){var v=Math.PI*tf/sr,s2=Math.sin((1+d)*v);if(s2>1e-6){var t=Math.sin((1-d)*v)/s2;if(Math.abs(t)<0.99)a=t;}}
+    return a;
+  }
+  // Catmull-Rom cubic: weights for the samples 2, 1, 0 and -1 steps before the whole-sample position, f = distance past the first of the middle two
+  function cubW(f){var f2=f*f,f3=f2*f;return [0.5*(-f3+2*f2-f),0.5*(3*f3-5*f2+2),0.5*(-3*f3+4*f2+f),0.5*(f3-f2)];}
+  function readFrac(){
+    if(SM){var e=Tt-Ts,st=e*smk;if(st>SLEW)st=SLEW;else if(st<-SLEW)st=-SLEW;if(Math.abs(e)<1e-5||Math.abs(st)>=Math.abs(e))Ts=Tt;else Ts+=st;}else Ts=Tt;
+    var T=Ts;
+    if(IP===1){
+      if(T>=1.5){var ni=Math.floor(T-0.5),y=apCoef(T-ni,TF)*(at(ni)-yp)+at(ni+1);yp=y;return y;}
+    }else if(T>=2){
+      var n=Math.floor(T),f=1-(T-n),f2=f*f,f3=f2*f;
+      return 0.5*(-f3+2*f2-f)*at(n+2)+0.5*(3*f3-5*f2+2)*at(n+1)+0.5*(-3*f3+4*f2+f)*at(n)+0.5*(f3-f2)*at(n-1);
+    }
+    return at(Math.max(1,Math.round(T))); // too short for the chosen method: whole samples
+  }
+  function process(out,n,inp){ // inp (optional): [signal added into the loop, signal added straight to the output]
+    var iL=inp&&inp[0]||null,iD=inp&&inp[1]||null;
+    for(var k=0;k<n;k++){
+      var dl;if(IP===0){var r=w-D;if(r<0)r+=MAXD;dl=buf[r];}else dl=readFrac();
+      var x=dl+nz*rnd();
+      if(kick>0){x+=0.1*rnd();kick--;}
+      var y0=x-hpx+hpa*hpy;hpx=x;hpy=y0;x=y0; // AC coupling, about 10 Hz
+      g+=(gt-g)*0.002;x*=g;
+      if(iL){var iv=iL[k];if(iv===iv)x+=iv;} // an input joins the loop just after the gain, where the filters begin, so the Gain knob does not change how loud it is
+      for(var b=0;b<NF;b++){var c=C[b];if(c===ID)continue;var yy=c[0]*x+Z1[b];Z1[b]=c[1]*x-c[3]*yy+Z2[b];Z2[b]=c[2]*x-c[4]*yy;x=yy;}
+      var ly=LPC[0]*x+L1;L1=LPC[1]*x-LPC[3]*ly+L2;L2=LPC[2]*x-LPC[4]*ly;x=ly; // bandwidth, about 18 kHz
+      var y=(1-h)*Math.tanh(x)+h*(x>1?1:x<-1?-1:x);
+      if(!(y===y))y=0;
+      buf[w]=y;w++;if(w>=MAXD)w=0;
+      var yo=y;if(iD){var dv=iD[k];if(dv===dv)yo+=dv;} // the straight-through part never enters the loop
+      out[k]=yo;
+      if(rec){rb[ri++]=yo;if(ri===rb.length){post({chunk:rb},[rb.buffer]);rb=new Float32Array(16384);ri=0;}}
+    }
+  }
+  // full state: everything the loop remembers, so a saved moment can be brought back bit for bit
+  function getState(){return {sr:sr,MAXD:MAXD,w:w,buf:buf.slice(0),Z1:Array.from(Z1),Z2:Array.from(Z2),L1:L1,L2:L2,hpx:hpx,hpy:hpy,g:g,gt:gt,h:h,D:D,nz:nz,seed:seed,kick:kick,ip:IP,sm:SM,tf:TF,Tt:Tt,Ts:Ts,yp:yp};}
+  function setState(s){
+    var exact=s.sr===sr,i;
+    if(s.MAXD===MAXD){buf.set(s.buf);w=s.w;}
+    else{buf.fill(0);var m=Math.min(s.MAXD,MAXD)-1;for(i=1;i<=m;i++){var a=s.w-i;if(a<0)a+=s.MAXD;var b=w-i;if(b<0)b+=MAXD;buf[b]=s.buf[a];}}
+    if(exact)D=Math.max(1,Math.min(MAXD-2,s.D));
+    if(s.ip==null){IP=0;SM=0;TF=0;yp=0;Ts=Tt;} // files from before the delay options: whole samples
+    else if(exact){IP=s.ip|0;SM=s.sm?1:0;TF=s.tf>0?+s.tf:0;Tt=+s.Tt||1;Ts=+s.Ts||Tt;yp=+s.yp||0;}
+    else{Ts=Tt;yp=0;} // another sample rate: keep the settings this page just sent
+    for(i=0;i<NF;i++){Z1[i]=s.Z1[i];Z2[i]=s.Z2[i];}
+    L1=s.L1;L2=s.L2;hpx=s.hpx;hpy=s.hpy;g=s.g;gt=s.gt;h=s.h;nz=s.nz;seed=s.seed>>>0;kick=s.kick;
+    return exact;
+  }
+  var rec=0,rb=null,ri=0;
+  function msg(m){
+    if(m.getState){post({state:getState()});return;}
+    if(m.setState){post({loaded:setState(m.setState)});return;}
+    if(m.rec!=null){
+      if(m.rec&&!rec){rec=1;rb=new Float32Array(16384);ri=0;post({recStart:getState()});}
+      else if(!m.rec&&rec){rec=0;post({chunk:rb.slice(0,ri)});rb=null;post({recEnd:1});}
+      return;}
+    set(m);
+  }
+  return {set:set,msg:msg,process:process,bq:bq,build:build,ID:ID,LPC:LPC,GF:GF,apCoef:apCoef,cubW:cubW};
+}
+var wsrc="registerProcessor('loop',class extends AudioWorkletProcessor{constructor(){super();this.d=("+makeDSP.toString()+")(sampleRate,(o,t)=>this.port.postMessage(o,t||[]));this.port.onmessage=e=>this.d.msg(e.data)}process(i,o){var c=o[0],a=i[0];this.d.process(c[0],c[0].length,a&&a.length?a:null);for(var j=1;j<c.length;j++)c[j].set(c[0]);return true}});";
+
+// ---------- state ----------
+var $=AH.$,css=AH.css,fmtF=AH.fmtHz,resp=AH.response;
+var GF=makeDSP(48000).GF,GT=['25','31','40','50','63','80','100','125','160','200','250','315','400','500','630','800','1k','1.25k','1.6k','2k','2.5k','3.15k','4k','5k','6.3k','8k','10k','12.5k','16k','20k'];
+var RNG=12;
+var S={gain:0,hard:0.3,dlyp:0,ip:0,sm:0,tf:0,inL:-6,inD:-60,noise:-80,vol:-18,eq:new Array(30).fill(0),eqOn:1,b3:{on:0,lo:0,mid:0,hi:0},pq:{on:0,b:[[150,0,4],[600,0,4],[2400,0,4]]},bp:{on:0,f:500,q:8},rs:{on:0,t:'lp',f:2000,q:4}};
+function flt(){return {eq:S.eq.slice(),eqOn:S.eqOn,b3:S.b3,pq:{on:S.pq.on,b:S.pq.b.map(function(x){return x.slice()})},bp:S.bp,rs:S.rs};}
+var ctx=null,node=null,an=null,volG=null,prot=null,send=function(){},running=false,SR=48000,VIS=makeDSP(48000);
+var DLY0=Math.log10(0.05),DLYDEC=Math.log10(3000)-DLY0; // slider: 1 sample, then 0.05 ms to 3 s on a log scale
+function dlySamples(){var p=S.dlyp;return p<=0?1:Math.max(1,Math.round(Math.pow(10,DLY0+p*DLYDEC)/1000*SR));} // whole samples
+function dlyFloat(){var p=S.dlyp;return p<=0?1:Math.max(1,Math.pow(10,DLY0+p*DLYDEC)/1000*SR);} // the same, not rounded
+function pOfT(T){if(!(T>=1))return null;if(T===1)return 0;var p=(Math.log10(T/SR*1000)-DLY0)/DLYDEC;return p>=0&&p<=1?p:null;} // slider position for a delay in samples
+function dlyText(){var T=S.ip?dlyFloat():dlySamples(),ms=T/SR*1000,n=S.ip&&T!==1?T.toFixed(T<100?3:2):String(T);return T===1?'1 sample':ms>=1000?(ms/1000).toFixed(3)+' s, '+n+' samples':ms>=100?ms.toFixed(S.ip?1:0)+' ms, '+n+' samples':n+' samples, '+ms.toFixed(ms<10?2:1)+' ms';}
+var inBus=null,inLG=null,inDG=null,inAn=null;
+function inGain(db){return db<=-60?0:Math.pow(10,db/20);}
+function push(extra){var m={gain:S.gain,hard:S.hard,dly:dlySamples(),ip:S.ip,T:dlyFloat(),sm:S.sm,tf:S.tf,noise:S.noise,flt:JSON.parse(JSON.stringify(flt()))};if(extra)for(var k in extra)m[k]=extra[k];send(m);if(volG)volG.gain.setTargetAtTime(Math.pow(10,S.vol/20),ctx.currentTime,0.02);
+  if(inLG){inLG.gain.setTargetAtTime(inGain(S.inL),ctx.currentTime,0.02);inDG.gain.setTargetAtTime(inGain(S.inD),ctx.currentTime,0.02);}}
+function st(t){$('st').textContent=t;}
+
+// presets
+var PRE={
+  flat:function(){S.eq=GF.map(function(){return 0});},
+  one:function(){S.eq=GF.map(function(f){return f===250?6:-6});S.gain=0;},
+  two:function(){S.eq=GF.map(function(f){return f===250||f===1000?6:-6});S.gain=0;},
+  low:function(){S.eq=GF.map(function(f){return f===100?6:f<=400?0:-8});S.gain=0;S.hard=0.85;},
+  rnd:function(){var v=-4;S.eq=GF.map(function(){v=Math.max(-12,Math.min(8,v+(Math.random()-0.5)*7));return Math.round(v*2)/2;});}
+};
+PRE.one();
+
+// ---------- controls ----------
+var CTL={gain:[function(v){return (v>0?'+':'')+(+v).toFixed(1)+' dB'}],hard:[function(v){return v<0.15?'soft':v>0.85?'hard':(+v).toFixed(2)}],dly:[function(){return dlyText()}],noise:[function(v){return v<=-120?'off':v+' dBFS'}],vol:[function(v){return v+' dB'}],inL:[function(v){return v<=-60?'off':(v>0?'+':'')+(+v).toFixed(1)+' dB'}],inD:[function(v){return v<=-60?'off':(v>0?'+':'')+(+v).toFixed(1)+' dB'}]};
+function syncCtl(){$('gain').value=S.gain;$('hard').value=S.hard;$('dly').value=S.dlyp;$('noise').value=S.noise;$('vol').value=S.vol;
+  $('gainv').textContent=CTL.gain[0](S.gain);$('hardv').textContent=CTL.hard[0](S.hard);$('dlyv').textContent=dlyText();$('noisev').textContent=CTL.noise[0](S.noise);$('volv').textContent=CTL.vol[0](S.vol);$('inl').value=S.inL;$('ind').value=S.inD;$('inlv').textContent=CTL.inL[0](S.inL);$('indv').textContent=CTL.inD[0](S.inD);
+  $('ip').value=S.ip;$('smo').checked=!!S.sm;$('smo').disabled=!S.ip;$('dlys').value=S.ip?+dlyFloat().toFixed(4):dlySamples();}
+['gain','hard','noise','vol'].forEach(function(k){$(k).addEventListener('input',function(){S[k]=+$(k).value;syncCtl();dirty();push();});});
+$('inl').addEventListener('input',function(){S.inL=+$('inl').value;syncCtl();push();});
+$('ind').addEventListener('input',function(){S.inD=+$('ind').value;syncCtl();push();});
+$('dly').addEventListener('input',function(){S.dlyp=+$('dly').value;syncCtl();dirty();push();});
+$('ip').onchange=function(){S.ip=+$('ip').value;syncCtl();dirty();push();};
+$('smo').onchange=function(){S.sm=$('smo').checked?1:0;dirty();push();};
+$('dlys').onchange=function(){var v=parseFloat($('dlys').value);if(isFinite(v)){var p=v<=1?0:(Math.log10(v/SR*1000)-DLY0)/DLYDEC;S.dlyp=Math.max(0,Math.min(1,p));}syncCtl();dirty();push();};
+document.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){PRE[b.dataset.p]();syncCtl();dirty();push();eqread();};});
+syncCtl();
+
+// ---------- filtering controls ----------
+var FL=function(v){return 20*Math.pow(1000,v)},FV=function(f){return Math.log(f/20)/Math.log(1000)};
+var QL=function(v){return 0.5*Math.pow(100,v)},QV=function(q){return Math.log(q/0.5)/Math.log(100)};
+var FUP=[];
+function sl(cont,id,label,min,max,step,get,set,fmt){
+  var d=document.createElement('div');d.className='c';
+  d.innerHTML='<label for="'+id+'">'+label+'</label><output id="'+id+'v"></output><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'">';
+  $(cont).appendChild(d);var inp=$(id),o=$(id+'v');
+  function up(){inp.value=get();o.textContent=fmt(+inp.value);}
+  inp.addEventListener('input',function(){set(+inp.value);o.textContent=fmt(+inp.value);dirty();push();});
+  up();FUP.push(up);
+}
+var dB=function(v){return (v>0?'+':'')+(+v).toFixed(1)+' dB'},fF=function(v){return fmtF(FL(v))},fQ=function(v){return 'Q '+QL(v).toFixed(QL(v)<10?1:0)};
+sl('b3g','b3lo','Low (80 Hz)',-15,15,0.5,function(){return S.b3.lo},function(v){S.b3.lo=v},dB);
+sl('b3g','b3mid','Mid (2.5 kHz)',-15,15,0.5,function(){return S.b3.mid},function(v){S.b3.mid=v},dB);
+sl('b3g','b3hi','High (12 kHz)',-15,15,0.5,function(){return S.b3.hi},function(v){S.b3.hi=v},dB);
+[0,1,2].forEach(function(k){
+  sl('pqg','pq'+k+'f','Band '+(k+1)+' frequency',0,1,0.001,function(){return FV(S.pq.b[k][0])},function(v){S.pq.b[k][0]=FL(v)},fF);
+  sl('pqg','pq'+k+'g','Band '+(k+1)+' gain',-18,18,0.5,function(){return S.pq.b[k][1]},function(v){S.pq.b[k][1]=v},dB);
+  sl('pqg','pq'+k+'q','Band '+(k+1)+' width',0,1,0.001,function(){return QV(S.pq.b[k][2])},function(v){S.pq.b[k][2]=QL(v)},function(v){var q=QL(v);return fQ(v)+(q>=8?', narrow':q<=1.5?', wide':'')});
+});
+sl('bpg','bpf','Frequency',0,1,0.001,function(){return FV(S.bp.f)},function(v){S.bp.f=FL(v)},fF);
+sl('bpg','bpq','Q',0,1,0.001,function(){return QV(S.bp.q)},function(v){S.bp.q=QL(v)},fQ);
+(function(){var d=document.createElement('div');d.className='c';d.innerHTML='<label for="rst">Type</label><output></output><select id="rst"><option value="lp">Low-pass</option><option value="hp">High-pass</option></select>';$('rsg').appendChild(d);
+  $('rst').value=S.rs.t;$('rst').onchange=function(){S.rs.t=$('rst').value;dirty();push();};FUP.push(function(){$('rst').value=S.rs.t});})();
+sl('rsg','rsf','Cutoff',0,1,0.001,function(){return FV(S.rs.f)},function(v){S.rs.f=FL(v)},fF);
+sl('rsg','rsq','Resonance',0,1,0.001,function(){return QV(S.rs.q)},function(v){S.rs.q=QL(v)},fQ);
+[['b3on',function(v){S.b3.on=v},function(){return S.b3.on}],['eqon',function(v){S.eqOn=v},function(){return S.eqOn}],['pqon',function(v){S.pq.on=v},function(){return S.pq.on}],['bpon',function(v){S.bp.on=v},function(){return S.bp.on}],['rson',function(v){S.rs.on=v},function(){return S.rs.on}]].forEach(function(a){
+  var c=$(a[0]);c.checked=!!a[2]();c.onchange=function(){a[1](c.checked?1:0);dirty();push();};});
+
+// ---------- audio ----------
+var buildP=null;
+function build(){ // sets the audio graph up; does NOT need audio to be allowed to run, so loading a file can use it
+  if(!buildP)buildP=(async function(){
+    ctx=new (window.AudioContext||window.webkitAudioContext)();SR=ctx.sampleRate;VIS=makeDSP(SR);
+    an=ctx.createAnalyser();an.fftSize=16384;an.smoothingTimeConstant=0.6;
+    volG=ctx.createGain();volG.gain.value=Math.pow(10,S.vol/20);
+    prot=await AH.protect(ctx,{on:$('prot').checked});volG.connect(prot.input);prot.output.connect(ctx.destination);
+    var src;
+    try{
+      await AH.loadWorklet(ctx,wsrc);
+      node=new AudioWorkletNode(ctx,'loop',{numberOfInputs:1,numberOfOutputs:1,channelCount:2,channelCountMode:'explicit',channelInterpretation:'discrete',outputChannelCount:[2]});
+      node.port.onmessage=function(e){onEngine(e.data)};
+      send=function(m){node.port.postMessage(m)};src=node;
+    }catch(e){
+      var d=makeDSP(SR,function(o){setTimeout(function(){onEngine(o)},0)});node=ctx.createScriptProcessor(1024,2,2);
+      node.onaudioprocess=function(ev){var a=ev.outputBuffer.getChannelData(0),ib=ev.inputBuffer;d.process(a,a.length,[ib.getChannelData(0),ib.getChannelData(1)]);ev.outputBuffer.getChannelData(1).set(a);};
+      send=function(m){d.msg(m)};src=node;
+    }
+    src.connect(an);src.connect(volG);
+    // inputs: every source joins inBus; one copy goes into the loop (channel 0), one straight to the output (channel 1). A merger mixes stereo down to mono.
+    inBus=ctx.createGain();inLG=ctx.createGain();inDG=ctx.createGain();inLG.gain.value=inGain(S.inL);inDG.gain.value=inGain(S.inD);
+    var mrg=ctx.createChannelMerger(2);inBus.connect(inLG);inBus.connect(inDG);inLG.connect(mrg,0,0);inDG.connect(mrg,0,1);mrg.connect(node);
+    inAn=ctx.createAnalyser();inAn.fftSize=2048;inBus.connect(inAn);
+    dirty();
+  })().catch(function(e){try{ctx&&ctx.close();}catch(x){}ctx=node=null;buildP=null;throw e;});
+  return buildP;
+}
+function resumeCtx(){ // phones can leave resume() pending forever when it is not called from a tap: give up after 4 s
+  if(ctx.state==='running')return Promise.resolve();
+  return Promise.race([ctx.resume().then(function(){if(ctx.state!=='running')throw new Error('blocked');}),new Promise(function(_,rej){setTimeout(function(){rej(new Error('blocked'));},4000);})]);
+}
+async function start(){await build();await resumeCtx();push({kick:1});}
+$('prot').onchange=function(){if(prot)prot.set($('prot').checked);};
+async function goStart(){
+  try{await start();}
+  catch(e){if(e&&e.message==='blocked'){st('The browser is holding the audio back. Tap Start once more.');return false;}throw e;}
+  running=true;$('go').textContent='Stop';$('kick').disabled=false;$('recb').disabled=false;st('Running. If nothing grows, raise the gain or press Kick.');return true;}
+$('go').onclick=async function(){
+  if(!running)await goStart();
+  else{await ctx.suspend();running=false;$('go').textContent='Start';$('kick').disabled=true;st('Stopped. The loop keeps its state and picks up where it left off.'+(RECON?' Recording is paused with it.':''));}
+};
+$('kick').onclick=function(){push({kick:1});};
+// ---------- inputs: a track, a link, tab audio or a line / mic, all into the loop ----------
+var trkBuf=null,trkSrc=null,live=null,liveStream=null,lastIn=0,inTd=null;
+function ist(t){$('ist').textContent=t;}
+function inputActive(){return !!(trkSrc||live);}
+function inHint(){return (S.inL<=-60&&S.inD<=-60)?' Both input levels are off, so you will hear nothing: raise Input into the loop.':'';}
+function stopTrack(){if(!trkSrc)return;var s=trkSrc;trkSrc=null;try{s.stop();}catch(e){}s.disconnect();$('trkplay').textContent='Play track';}
+function stopLive(){if(liveStream)liveStream.getTracks().forEach(function(t){t.stop();});if(live)live.disconnect();live=liveStream=null;$('stopl').disabled=true;}
+async function ensureRunning(){if(!running)await goStart();return running;}
+function decodeBuf(ab){ // promise form, with the callback form for older Safari
+  return new Promise(function(res,rej){var p=ctx.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej);});
+}
+function decodeMsg(x){var n=(x&&x.name)||'unknown';
+  return (n==='EncodingError'||n==='NotSupportedError')
+    ?'This browser can’t decode that file ('+n+'). MP3, WAV and M4A usually work; FLAC and OGG don’t on every phone.'
+    :'Couldn’t decode the file ('+n+'). It may be too long for this phone’s memory: try a shorter clip.';}
+var trkTok=0;
+$('trkf').onchange=async function(e){
+  var inp=e.target,f=inp.files[0];if(!f)return;
+  var tok=++trkTok,ab;ist('Reading '+f.name+'…');
+  try{ab=await f.arrayBuffer();}   // read before anything else: a file from a cloud drive can go stale if we wait
+  catch(x){inp.value='';ist('Couldn’t read that file ('+((x&&x.name)||'error')+'). If it is in a cloud drive, save it on the phone first, then pick it again.');return;}
+  inp.value='';                     // so picking the same file again fires this again
+  try{
+    await build();ist('Decoding '+f.name+'…');
+    var b=await decodeBuf(ab);
+    if(tok!==trkTok)return;         // a newer pick replaced this one
+    trkBuf=b;$('trkplay').disabled=false;ist('Loaded: '+f.name+' ('+Math.round(trkBuf.duration)+' s). Press Play track.');
+  }catch(x){if(tok===trkTok)ist(decodeMsg(x));}
+};
+$('trkplay').onclick=async function(){
+  if(trkSrc){stopTrack();ist('Track stopped.');return;}
+  if(!trkBuf)return;
+  if(!await ensureRunning())return;stopLive();
+  var s=ctx.createBufferSource();s.buffer=trkBuf;s.loop=$('trklp').checked;s.connect(inBus);
+  s.onended=function(){if(trkSrc===s){trkSrc=null;$('trkplay').textContent='Play track';ist('The track ended.');}};
+  s.start();trkSrc=s;$('trkplay').textContent='Stop track';ist('Playing the track through the loop.'+inHint());
+};
+$('trklp').onchange=function(){if(trkSrc)trkSrc.loop=$('trklp').checked;};
+async function takeStream(ms,name){
+  var a=ms.getAudioTracks();ms.getVideoTracks().forEach(function(t){t.stop();});
+  if(!a.length){ms.getTracks().forEach(function(t){t.stop();});ist('No audio came through. Pick a browser tab and tick “Share tab audio”.');return;}
+  if(!await ensureRunning()){ms.getTracks().forEach(function(t){t.stop();});return;}
+  stopLive();stopTrack();
+  liveStream=ms;live=ctx.createMediaStreamSource(new MediaStream(a));live.connect(inBus);
+  a[0].onended=function(){stopLive();ist('Input stopped.');};
+  $('stopl').disabled=false;ist(name+' is running through the loop. Mind the volume, and use headphones with a mic.'+inHint());
+}
+$('cap').onclick=async function(){
+  var md=navigator.mediaDevices;
+  if(!md||!md.getDisplayMedia){ist('This browser can’t capture tab audio. Use desktop Chrome or Edge.');return;}
+  try{await takeStream(await md.getDisplayMedia({video:true,audio:{suppressLocalAudioPlayback:true,echoCancellation:false,noiseSuppression:false,autoGainControl:false},selfBrowserSurface:'exclude'}),'Tab audio');}
+  catch(e){ist(e&&e.name==='NotAllowedError'?'Capture was cancelled or blocked here. Try opening the page in its own tab.':'Couldn’t capture: '+(e&&e.name));}
+};
+$('mic').onclick=async function(){
+  var md=navigator.mediaDevices;
+  if(!md||!md.getUserMedia){ist('This browser can’t open an audio input.');return;}
+  try{await takeStream(await md.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:2}}),'Line / mic input');}
+  catch(e){ist('Couldn’t open the input ('+(e&&e.name)+'). Allow the permission, or open the page in its own tab.');}
+};
+$('stopl').onclick=function(){stopLive();ist('Input stopped.');};
+$('open').onclick=async function(){
+  var u;try{u=new URL($('url').value.trim());}catch(e){ist('That doesn’t look like a link.');return;}
+  if(/\.(mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(u.pathname)){
+    await build();ist('Fetching…');
+    try{trkBuf=await decodeBuf(await (await fetch(u)).arrayBuffer());$('trkplay').disabled=false;ist('Loaded the file from the link. Press Play track.');}
+    catch(e){ist('Couldn’t load that file. The site may not allow it, or this page blocks outside downloads. Download it and use Load a track, or capture the tab it plays in.');}
+    return;
+  }
+  var w=window.open(u.href,'_blank');
+  if(!w){ist('Your browser blocked the new tab. Open the link yourself in another tab.');return;}
+  try{w.opener=null;}catch(e){}
+  ist('Opened in a new tab. Start it playing there, come back, press Capture tab audio, pick that tab and tick “Share tab audio”.');
+};
+function inMeter(){ // peak of what comes in, before the two level controls
+  var now=performance.now();if(now-lastIn<150||!inAn)return;lastIn=now;
+  if(!inTd)inTd=new Float32Array(inAn.fftSize);inAn.getFloatTimeDomainData(inTd);
+  var p=0;for(var i=0;i<inTd.length;i++){var v=Math.abs(inTd[i]);if(v>p)p=v;}
+  var db=20*Math.log10(p+1e-9);
+  $('inm').textContent=inputActive()?(db<-90?'Input level: silent so far.':'Input level: '+db.toFixed(1)+' dBFS peak, before the level controls.'):'No input is playing.';
+}
+// Lossless files (FLAC, float WAV, zip) come from the engine: AH.flac, AH.wavFloat, AH.zip.
+// ---------- record, save and load ----------
+var RECON=false,REC=null,TAKE=null,pendingState=null;
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function stamp(){var d=new Date(),z=function(n){return String(n).padStart(2,'0')};return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes())+z(d.getSeconds());}
+function mb(n){return n<1048576?(n/1024).toFixed(0)+' KB':(n/1048576).toFixed(1)+' MB';}
+function dur(n){var s=n/SR;return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');}
+function rs(t){$('recs').textContent=t;}
+function onEngine(m){
+  if(m.state){if(pendingState){var f=pendingState;pendingState=null;f(m.state);}}
+  else if(m.recStart){REC={start:m.recStart,settings:clone(S),chunks:[],n:0,inputOn:inputActive()};}
+  else if(m.chunk){if(REC){REC.chunks.push(m.chunk);REC.n+=m.chunk.length;}}
+  else if(m.recEnd){finishTake();}
+  else if(m.loaded!=null){rs((m.loaded?'State loaded. The loop carries on exactly where it was saved.':'State loaded, but the sample rate here differs from the saved one, so it is close, not exact.')+(inputActive()?' An input is still playing into the loop, so it will not repeat exactly.':''));}
+}
+function engineState(){return new Promise(function(res){pendingState=res;send({getState:1});});}
+function b64(u8){var s='';for(var i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s);}
+function unb64(t){var s=atob(t),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}
+function packEngine(es){var o={};for(var k in es)o[k]=es[k];o.buf=b64(new Uint8Array(es.buf.buffer,es.buf.byteOffset,es.buf.byteLength));return o;}
+function unpackEngine(o){var e={};for(var k in o)e[k]=o[k];var u=unb64(o.buf);e.buf=new Float32Array(u.buffer,0,u.length>>2);return e;}
+function stateDoc(es,settings,note){return {format:'auto-hostile-processes-state',version:4,saved:new Date().toISOString(),note:note||undefined,sampleRate:es?es.sr:SR,settings:settings,engine:es?packEngine(es):null};}
+async function saveFile(name,blob){var r=await AH.save(blob,name);return r==='linked'?'saved':r==='cancelled'?'declined':r;} // engine save
+var RMAX=30*60,TX=null,TCACHE={}; // longest take (as on the mixer page); the finished take; files made from it so far
+function takeBtns(on){['mp3b','wavb','flacb','takeb'].forEach(function(k){$(k).disabled=!on;});}
+function stopRecord(){if(!RECON)return;RECON=false;$('recb').textContent='Record';$('recb').disabled=true;send({rec:0});rs('Finishing the take…');}
+$('recb').onclick=function(){
+  if(!RECON){if(!ctx)return;RECON=true;TAKE=null;TX=null;TCACHE={};takeBtns(false);$('recb').textContent='Stop recording';send({rec:1});rs('Recording…');}
+  else stopRecord();
+};
+setInterval(function(){if(RECON&&REC){rs('Recording '+dur(REC.n)+' · '+mb(REC.n*4)+' so far as float WAV'+(running?'':' (paused while the loop is stopped)'));if(REC.n>=RMAX*SR)stopRecord();}},250);
+async function finishTake(){
+  var R=REC;REC=null;var n=R.n,x=new Float32Array(n),o=0;R.chunks.forEach(function(c){x.set(c,o);o+=c.length;});
+  $('recb').disabled=!ctx;
+  if(!n){rs('Nothing was recorded.');return;}
+  TX={x:x,sr:SR,n:n,start:R.start,settings:R.settings,settingsEnd:clone(S),inputOn:R.inputOn,base:'auto-hostile-processes-take-'+stamp()};TCACHE={};
+  takeBtns(true);
+  var t=n/SR,kb=+$('rkb').value;
+  rs('Take ready: '+dur(n)+(n>=RMAX*SR?' (the 30 minute limit)':'')+'. About '+mb(n*2)+' as WAV, '+mb(t*kb*125)+' as MP3. Pick a format.');
+}
+function loadMp3(){return new Promise(function(res,rej){if(window.lamejs)return res();var e=document.createElement('script');e.src='ah-mp3.js';e.onload=function(){window.lamejs?res():rej(new Error('encoder missing'));};e.onerror=function(){rej(new Error('could not load the encoder file (ah-mp3.js)'));};document.head.appendChild(e);});}
+async function makeMp3(x,sr,kb){ // mono, from the take's float samples
+  await loadMp3();
+  var enc=new lamejs.Mp3Encoder(1,sr,kb),parts=[],B=4096;
+  for(var p=0,c=0;p<x.length;p+=B,c++){
+    var m=Math.min(B,x.length-p),b=new Int16Array(m);
+    for(var i=0;i<m;i++){var v=x[p+i];b[i]=(v>1?1:v<-1?-1:v)*32767;}
+    var out=enc.encodeBuffer(b);if(out.length)parts.push(new Uint8Array(out));
+    if(c%32===0){rs('Making the MP3… '+Math.round(100*p/x.length)+'%');await new Promise(function(r){setTimeout(r);});}
+  }
+  var end=enc.flush();if(end.length)parts.push(new Uint8Array(end));
+  return new Blob(parts,{type:'audio/mpeg'});
+}
+// As on the mixer page: the engine saves the file and, if the download permission refuses its type (MP3, WAV and FLAC are refused in Claude), saves it inside a zip instead.
+async function saveSound(blob,name){return await AH.saveOrZip(blob,name);} // 'saved', 'zipped', 'linked', 'cancelled' or 'failed'
+async function makeFlac(){return new Blob([await AH.flac([AH.toInt(TX.x,24)],TX.sr,24,function(p){rs('Making the FLAC… '+Math.round(p*100)+'%');})],{type:'audio/flac'});} // 24-bit, lossless
+async function saveKind(kind){
+  if(!TX)return;
+  try{
+    var blob,name=TX.base+'.'+kind;
+    if(kind==='wav'){rs('Preparing the WAV…');blob=TCACHE.wav||(TCACHE.wav=AH.wav([TX.x],TX.sr));}
+    else if(kind==='flac'){rs('Making the FLAC…');blob=TCACHE.flac||(TCACHE.flac=await makeFlac());}
+    else{var kb=+$('rkb').value;if(!TCACHE.mp3||TCACHE.mp3.kb!==kb)TCACHE.mp3={kb:kb,blob:await makeMp3(TX.x,TX.sr,kb)};blob=TCACHE.mp3.blob;}
+    if($('rzip').checked){blob=await AH.zip([{name:name,data:new Uint8Array(await blob.arrayBuffer()),pack:false}]);name+='.zip';}
+    var res=await saveSound(blob,name);
+    if(res==='zipped')name+='.zip';
+    rs(res==='cancelled'?'Save cancelled.':res!=='failed'?'Saved '+name+' ('+(blob.size/1e6).toFixed(1)+' MB).'+(res==='zipped'?' Claude only lets a page hand over a few file types, so it is inside a zip.':'')+' If nothing arrived in your downloads, tick Pack in a ZIP, or open the page in its own tab.':'Couldn’t save here. Tick Pack in a ZIP, or open the page in its own tab.');
+  }catch(e){rs(kind==='mp3'?'Couldn’t make the MP3 ('+((e&&e.message)||e)+'). The WAV always works.':'Couldn’t make the file ('+((e&&e.message)||e)+').');}
+}
+$('mp3b').onclick=function(){saveKind('mp3');};
+$('wavb').onclick=function(){saveKind('wav');};
+$('flacb').onclick=function(){saveKind('flac');};
+$('takeb').onclick=async function(){
+  if(!TX)return;
+  try{
+    if(!TCACHE.zip){
+      var x=TX.x,wav=AH.wavFloat([x],TX.sr);
+      var flac=await AH.flac([AH.toInt(x,24)],TX.sr,24,function(p){rs('Encoding FLAC… '+Math.round(p*100)+'%');});
+      var doc=stateDoc(TX.start,TX.settings,'State at the first sample of the take, with the settings at that moment. Loading it and leaving the knobs alone replays the take exactly at the same sample rate'+(TX.inputOn?', except that an input was playing during this take and its audio is not stored, so this file cannot reproduce it.':'.'));
+      doc.settingsAtEnd=TX.settingsEnd;
+      rs('Packing the zip…');
+      var zip=await AH.zip([{name:TX.base+'.wav',data:wav,pack:true},{name:TX.base+'.flac',data:flac,pack:false},{name:TX.base+'-start-state.json',data:new TextEncoder().encode(JSON.stringify(doc)),pack:true}]);
+      TCACHE.zip={blob:zip,msg:'Float WAV '+mb(wav.length)+', FLAC '+mb(flac.length)+' ('+Math.round(100*flac.length/Math.max(1,TX.n*3))+'% of plain 24-bit), zip '+mb(zip.size)+'.'};
+    }
+    var r=await saveFile(TX.base+'.zip',TCACHE.zip.blob);
+    rs(r==='saved'?'Saved '+TX.base+'.zip. '+TCACHE.zip.msg:'Not saved: '+r+'. The take is still here; press Save lossless take to try again.');
+  }catch(e){rs('Could not finish the take: '+e.message);}
+};
+$('svb').onclick=async function(){
+  var es=ctx?await engineState():null;
+  var doc=stateDoc(es,clone(S));
+  var r=await saveFile('auto-hostile-processes-state-'+stamp()+'.json',new Blob([JSON.stringify(doc)],{type:'application/json'}));
+  rs(r==='saved'?(es?'State saved: settings plus everything inside the loop at '+SR+' Hz.'+(inputActive()?' The input audio itself is not stored.':''):'Settings saved. The loop is not started yet, so there is no inner state to save.'):'Not saved: '+r+'.');
+};
+$('ldb').onclick=function(){$('ldf').value='';$('ldf').click();};
+function num(v,d){return typeof v==='number'&&isFinite(v)?v:d;}
+function applySettings(t){
+  S.gain=num(t.gain,S.gain);S.hard=num(t.hard,S.hard);S.dlyp=num(t.dlyp,S.dlyp);S.ip=Math.max(0,Math.min(2,Math.round(num(t.ip,0))));S.sm=t.sm?1:0;S.tf=num(t.tf,0);S.noise=num(t.noise,S.noise);S.vol=num(t.vol,S.vol);S.inL=Math.max(-60,Math.min(12,num(t.inL,S.inL)));S.inD=Math.max(-60,Math.min(6,num(t.inD,S.inD)));
+  if(Array.isArray(t.eq)&&t.eq.length===30)S.eq=t.eq.map(function(v){return num(v,0)});
+  S.eqOn=t.eqOn?1:0;
+  if(t.b3)S.b3={on:t.b3.on?1:0,lo:num(t.b3.lo,0),mid:num(t.b3.mid,0),hi:num(t.b3.hi,0)};
+  if(t.pq&&Array.isArray(t.pq.b)&&t.pq.b.length===3)S.pq={on:t.pq.on?1:0,b:t.pq.b.map(function(q,i){return [num(q[0],S.pq.b[i][0]),num(q[1],0),num(q[2],4)]})};
+  if(t.bp)S.bp={on:t.bp.on?1:0,f:num(t.bp.f,500),q:num(t.bp.q,8)};
+  if(t.rs)S.rs={on:t.rs.on?1:0,t:t.rs.t==='hp'?'hp':'lp',f:num(t.rs.f,2000),q:num(t.rs.q,4)};
+  syncCtl();FUP.forEach(function(f){f()});
+  $('b3on').checked=!!S.b3.on;$('eqon').checked=!!S.eqOn;$('pqon').checked=!!S.pq.on;$('bpon').checked=!!S.bp.on;$('rson').checked=!!S.rs.on;
+  eqread();dirty();
+}
+$('ldf').onchange=async function(){
+  var f=$('ldf').files[0];if(!f)return;
+  try{
+    var doc=JSON.parse(await f.text());$('ldf').value='';
+    if(!doc||doc.format!=='auto-hostile-processes-state'||!doc.settings)throw new Error('this is not a saved state from this page');
+    if((doc.version||1)<2&&typeof doc.settings.dlyp==='number'&&doc.settings.dlyp>0){ // version 1 files: delay slider ran 0.05 to 20 ms
+      var oms=Math.pow(10,-1.3+doc.settings.dlyp*2.6);doc.settings.dlyp=(Math.log10(oms)-DLY0)/DLYDEC;}
+    applySettings(doc.settings);
+    if(!running)await goStart();
+    push();
+    if(doc.engine)send({setState:unpackEngine(doc.engine)});else rs('Settings loaded. The file had no inner loop state, so the loop starts fresh from noise.');
+  }catch(e){rs('Could not load: '+e.message+'.');}
+};
+
+// ---------- presets (named settings, kept on this device and in your account; as on the no-input mixer page) ----------
+var PK='ahp-presets-v1';
+function cleanP(o){var r=Object.create(null);if(o&&typeof o==='object')Object.keys(o).forEach(function(k){var v=o[k];if(v&&typeof v==='object'&&v.s&&typeof v.s==='object')r[String(k).slice(0,40)]=v;});return r;}
+function snapshot(){var c=clone(S);delete c.vol;return {format:'auto-hostile-processes-preset',version:1,s:c};} // the volume is never part of a preset
+var DEF=snapshot(),presets=cleanP({}),pref=null,darm=0;
+function pstat(t){$('pstat').textContent=t;}
+function applyPreset(pr){applySettings(pr.s);push();}
+function renderP(sel){
+  var e=$('psel');e.textContent='';
+  function add(v,t){var o=document.createElement('option');o.value=v;o.textContent=t;e.appendChild(o);}
+  add('','Choose a preset…');add('default','Default settings');
+  Object.keys(presets).sort(function(a,b){return a.localeCompare(b);}).forEach(function(k){add('u:'+k,k);});
+  e.value=sel||'';
+}
+function persist(){
+  try{localStorage.setItem(PK,JSON.stringify(presets));}catch(e){}
+  try{if(pref)pref.set({json:JSON.stringify(presets)}).catch(function(){pstat('Couldn’t reach your account, so this is kept on this device only.');});}catch(e){}
+}
+async function playPreset(){
+  var v=$('psel').value,pr=v==='default'?DEF:presets[v.slice(2)];
+  if(pr)applyPreset(pr);
+  await ensureRunning();
+  pstat((pr?'Playing “'+(v==='default'?'Default settings':v.slice(2))+'”':'Playing the current settings')+(inputActive()?' with your input.':' with no input.'));
+}
+$('psel').onchange=playPreset;$('pplay').onclick=playPreset;
+$('psave').onclick=function(){
+  var n=$('pname').value.trim().slice(0,40),cur=$('psel').value;
+  if(!n&&cur.indexOf('u:')===0)n=cur.slice(2);
+  if(!n){pstat('Type a name for this setting first.');return;}
+  var had=n in presets;presets[n]=snapshot();persist();renderP('u:'+n);$('pname').value='';
+  pstat((had?'Replaced “':'Saved “')+n+'”.');
+};
+$('pdel').onclick=function(){
+  var cur=$('psel').value;
+  if(cur.indexOf('u:')!==0){pstat('Pick one of your presets first.');return;}
+  if(!darm){darm=setTimeout(function(){darm=0;$('pdel').textContent='Delete';},3000);$('pdel').textContent='Sure?';return;}
+  clearTimeout(darm);darm=0;$('pdel').textContent='Delete';
+  delete presets[cur.slice(2)];persist();renderP('');pstat('Deleted.');
+};
+$('pexp').onclick=async function(){
+  if(!Object.keys(presets).length){pstat('There are no saved presets to export yet. Set your knobs, name the setting and press Save first.');return;}
+  var r=await saveFile('auto-hostile-processes-presets.json',new Blob([JSON.stringify(presets,null,1)],{type:'application/json'}));
+  pstat(r==='saved'?'Exported.':'Not exported: '+r+'.');
+};
+$('pimp').onchange=async function(e){
+  var f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    var o=cleanP(JSON.parse(await f.text())),n=Object.keys(o).length;
+    if(!n){pstat('No presets for this page found in that file. Presets from the mixer page hold different knobs and can’t be used here.');return;}
+    Object.assign(presets,o);persist();renderP($('psel').value);pstat('Imported '+n+(n>1?' presets.':' preset.'));
+  }catch(x){pstat('Couldn’t read that file.');}
+};
+(async function(){
+  try{presets=cleanP(JSON.parse(localStorage.getItem(PK)||'{}'));}catch(e){}
+  renderP('');pstat('Presets are kept on this device (this browser).');
+  try{
+    if(!window.claude||!claude.use)return;
+    var db=await claude.use('db'),user=await claude.use('user'),id=db&&user?await user.id():null;
+    if(!id)return;
+    pref=db.doc('data/users/'+id+'/ahp-presets');
+    var snap=await pref.get();
+    if(snap.exists){var d=snap.data();if(d&&typeof d.json==='string')presets=Object.assign(Object.create(null),presets,cleanP(JSON.parse(d.json)));}
+    renderP($('psel').value);pstat('Presets are kept in your account and on this device.');
+  }catch(e){}
+})();
+
+// ---------- loop response for the graph and the tone finder ----------
+var cache=null,dirtyF=true;function dirty(){dirtyF=true;}
+function restAt(f,coefs,g,hpa){ // everything in the loop except the delay
+  var wv=2*Math.PI*f/SR,h=resp(coefs,wv);
+  // AC coupling: (1 - z^-1)/(1 - a z^-1)
+  var nr=1-Math.cos(wv),ni=Math.sin(wv),dr=1-hpa*Math.cos(wv),di=hpa*Math.sin(wv),dd=dr*dr+di*di;
+  var ar=(nr*dr+ni*di)/dd,ai=(ni*dr-nr*di)/dd,re=h[0]*ar-h[1]*ai,im=h[0]*ai+h[1]*ar;
+  return [g*re,g*im];
+}
+// how the delay is made: whole samples, allpass or cubic, for a delay of T samples
+function delayDesc(T,mode,tf){
+  if(mode===1&&T>=1.5){var ni=Math.floor(T-0.5);return {m:1,n:ni,a:VIS.apCoef(T-ni,tf)};}
+  if(mode===2&&T>=2){var n=Math.floor(T);return {m:2,n:n,w:VIS.cubW(1-(T-n))};}
+  return {m:0,n:Math.max(1,Math.round(T))};
+}
+function delayAt(f,dd){
+  var wv=2*Math.PI*f/SR;
+  function e(k){return [Math.cos(wv*k),-Math.sin(wv*k)];}
+  if(dd.m===1){var c=Math.cos(wv),s=Math.sin(wv),a=dd.a,nr=a+c,ni=-s,dr=1+a*c,di=-a*s,q=dr*dr+di*di,hr=(nr*dr+ni*di)/q,hi=(ni*dr-nr*di)/q,z=e(dd.n);return [hr*z[0]-hi*z[1],hr*z[1]+hi*z[0]];}
+  if(dd.m===2){var re=0,im=0;for(var i=0;i<4;i++){var z2=e(dd.n+2-i);re+=dd.w[i]*z2[0];im+=dd.w[i]*z2[1];}return [re,im];}
+  return e(dd.n);
+}
+function loopAt(f,coefs,g,dd,hpa){
+  var a=restAt(f,coefs,g,hpa),b=delayAt(f,dd);
+  return [a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]];
+}
+function blockCurve(k,g){ // this filter's own response, as if it were the only one switched on
+  var F=JSON.parse(JSON.stringify(flt()));F.eqOn=0;F.b3.on=0;F.pq.on=0;F.bp.on=0;F.rs.on=0;
+  if(k==='pq')F.pq.on=1;else F[k].on=1;
+  var cs=VIS.build(F).filter(function(c){return c!==VIS.ID}),out=[];
+  for(var x=0;x<=300;x++){var f=20*Math.pow(1000,x/300),h=resp(cs,2*Math.PI*f/SR);out.push(10*Math.log10(h[0]*h[0]+h[1]*h[1]+1e-30));}
+  return out;
+}
+var MINI=['b3','pq','bp','rs'].map(function(k){var c=$(k+'c');return {k:k,c:c,x:c.getContext('2d')};});
+function onOf(k){return k==='pq'?S.pq.on:S[k].on;}
+function drawMini(m){
+  var z=cv(m.c),W=z[0],H=z[1],dpr=z[2],gx=m.x,l=PL*dpr,r=W-PR*dpr,t=PT*dpr,b=H-PB*dpr,pw=r-l,ph=b-t;
+  var X=function(f){return l+fpos(f)*pw},Y=function(db){return t+(YR-db)/(2*YR)*ph},cl=function(y){return Math.max(t,Math.min(b,y))};
+  var acc=css('--trace')||'#f2b632',lp=css('--loop')||'#9d97e8',on=!!onOf(m.k);
+  gx.clearRect(0,0,W,H);gx.font=(11*dpr)+'px system-ui,sans-serif';gx.lineWidth=dpr;gx.textBaseline='middle';gx.textAlign='right';
+  for(var db=-YR;db<=YR;db+=12){gx.strokeStyle=db?'rgba(255,255,255,.1)':'rgba(255,255,255,.45)';gx.beginPath();gx.moveTo(l,Y(db));gx.lineTo(r,Y(db));gx.stroke();gx.fillStyle='#8f9ca3';gx.fillText((db>0?'+':'')+db,l-5*dpr,Y(db));}
+  gx.textAlign='center';gx.textBaseline='top';
+  [[31.5,'31'],[63,'63'],[125,'125'],[250,'250'],[500,'500'],[1000,'1k'],[2000,'2k'],[4000,'4k'],[8000,'8k'],[16000,'16k']].forEach(function(a){gx.strokeStyle='rgba(255,255,255,.06)';gx.beginPath();gx.moveTo(X(a[0]),t);gx.lineTo(X(a[0]),b);gx.stroke();gx.fillStyle='#8f9ca3';gx.fillText(a[1],X(a[0]),b+4*dpr);});
+  if(an&&running&&fd){var ny=SR/2,n=fd.length;gx.globalAlpha=.14;gx.fillStyle=acc;gx.beginPath();gx.moveTo(l,b);
+    for(var x=0;x<=pw;x+=3){var f=20*Math.pow(1000,x/pw),i=Math.min(n-1,Math.round(f/ny*n));gx.lineTo(l+x,b-fd[i]/255*ph*.9);}gx.lineTo(r,b);gx.closePath();gx.fill();gx.globalAlpha=1;}
+  // total loop gain, faint
+  var cu=cache.curve;gx.strokeStyle=acc;gx.globalAlpha=.45;gx.setLineDash([4*dpr,3*dpr]);gx.lineWidth=1.4*dpr;gx.beginPath();
+  for(var k=0;k<cu.length;k++){var yy=cl(Y(cu[k]));if(k)gx.lineTo(l+k/400*pw,yy);else gx.moveTo(l,yy);}gx.stroke();gx.setLineDash([]);gx.globalAlpha=1;
+  // this filter's own response
+  var ow=cache.own[m.k];gx.strokeStyle=lp;gx.globalAlpha=on?1:.4;gx.lineWidth=2.2*dpr;gx.beginPath();
+  for(var k=0;k<ow.length;k++){var yy=cl(Y(ow[k]));if(k)gx.lineTo(l+k/300*pw,yy);else gx.moveTo(l,yy);}gx.stroke();gx.globalAlpha=1;gx.lineWidth=dpr;
+  if(m.k==='pq')S.pq.b.forEach(function(q,i){gx.fillStyle=lp;gx.globalAlpha=on?1:.4;gx.beginPath();gx.arc(X(q[0]),cl(Y(q[1])),5*dpr,0,7);gx.fill();gx.globalAlpha=1;gx.fillStyle='#c9d1d6';gx.textAlign='center';gx.textBaseline='bottom';gx.fillText(String(i+1),X(q[0]),cl(Y(q[1]))-7*dpr);});
+  var ring=cache.tones.filter(function(q){return q[1]>0});
+  gx.fillStyle=lp;ring.slice(0,60).forEach(function(q,j){if(q[0]<20)return;gx.beginPath();gx.arc(X(q[0]),b-4*dpr,(j===0?4:2.5)*dpr,0,7);gx.fill();});
+  gx.fillStyle='#c9d1d6';gx.textAlign='left';gx.textBaseline='top';
+  gx.fillText(on?'Purple: this filter.  Dashed amber: the whole loop.':'Off. Purple shows what it would do; dashed amber is the whole loop.',l+8*dpr,t+6*dpr);
+}
+function compute(){
+  var coefs=[VIS.LPC].concat(VIS.build(flt()).filter(function(c){return c!==VIS.ID}));
+  var g=Math.pow(10,S.gain/20),D=S.ip?dlyFloat():dlySamples(),dd=delayDesc(D,S.ip,S.tf),hpa=Math.exp(-2*Math.PI*10/SR);
+  var curve=[];for(var x=0;x<=400;x++){var f=20*Math.pow(1000,x/400),v=loopAt(f,coefs,g,dd,hpa);curve.push(10*Math.log10(v[0]*v[0]+v[1]*v[1]+1e-30));}
+  // tone finder: where the loop's phase comes back to zero (imag crosses 0 with real > 0) and gain > 1
+  var echo=D/SR>0.05,tones=[],step=Math.max(0.5,Math.min(4,SR/D/40)),prev=loopAt(3,coefs,g,dd,hpa),fp=3;
+  for(var f=echo?1e9:3+step;f<Math.min(20000,SR*0.48);f+=step){
+    var v=loopAt(f,coefs,g,dd,hpa);
+    if((prev[1]<=0&&v[1]>0||prev[1]>=0&&v[1]<0)&&v[0]>0){
+      var t=prev[1]/(prev[1]-v[1]),ft=fp+t*step,q=loopAt(ft,coefs,g,dd,hpa),db=10*Math.log10(q[0]*q[0]+q[1]*q[1]);
+      if(db>-3)tones.push([ft,db]);
+    }
+    prev=v;fp=f;
+  }
+  tones.sort(function(a,b){return b[1]-a[1]});
+  var own={};['b3','pq','bp','rs'].forEach(function(k){own[k]=blockCurve(k,g);});
+  cache={curve:curve,tones:tones,own:own};dirtyF=false;
+  var ring=tones.filter(function(t){return t[1]>0});
+  if(echo){var pk=-1e9,pi=0;curve.forEach(function(v,i){if(v>pk){pk=v;pi=i;}});
+    $('pred').textContent='Echo range: at this delay the loop makes repeats rather than tones, so there are no dots. Each repeat passes the filters once more, coloured by the amber curve. '+(pk>0?'It is above 0 dB around '+fmtF(20*Math.pow(1000,pi/400))+' (up to +'+pk.toFixed(1)+' dB), so the repeats there grow until the clip holds them.':'It stays under 0 dB (highest '+pk.toFixed(1)+' dB), so the repeats fade away; raise the gain to keep them going.');return;}
+  $('pred').textContent=ring.length?'Can ring at: '+ring.slice(0,5).map(function(t){return fmtF(t[0])+' ('+(t[1]>=0?'+':'')+t[1].toFixed(1)+' dB)'}).join(', ')+(ring.length>5?' and '+(ring.length-5)+' more':''):'Nothing can ring: the loop gain is under 0 dB wherever the trip lines up. Raise the gain, boost a band or ease off a filter.';
+}
+
+// ---------- tune to a pitch ----------
+function hz2(f){return f.toFixed(f<1000?2:1)+' Hz';}
+function sgn(c){c=Math.round(c*10)/10;return (c>=0?'+':'')+c.toFixed(1);}
+function say(t){$('tuner').textContent=t;}
+function parsePitch(t){
+  t=String(t||'').trim().replace(/hz$/i,'').trim();
+  var v=0;
+  if(/^\d+(\.\d+)?$/.test(t))v=parseFloat(t);
+  else{var m=/^([A-Ga-g])([#b\u266f\u266d]?)(-?\d)$/.exec(t);
+    if(m){var base={c:0,d:2,e:4,f:5,g:7,a:9,b:11}[m[1].toLowerCase()],acc=m[2]===''?0:(m[2]==='#'||m[2]==='\u266f')?1:-1;
+      v=440*Math.pow(2,(12*(parseInt(m[3],10)+1)+base+acc-69)/12);}}
+  return v>=20&&v<=SR*0.3?v:0;
+}
+function setupLoop(){return {coefs:[VIS.LPC].concat(VIS.build(flt()).filter(function(c){return c!==VIS.ID})),g:Math.pow(10,S.gain/20),hpa:Math.exp(-2*Math.PI*10/SR)};}
+function ringNear(f0,L,dd,span){ // where the trip round lines up with itself, nearest to f0
+  var best=0,bd=1e18,N=600,fa=f0*(1-span),fb=f0*(1+span),prev=loopAt(fa,L.coefs,L.g,dd,L.hpa),fp=fa;
+  for(var i=1;i<=N;i++){var f=fa+(fb-fa)*i/N,v=loopAt(f,L.coefs,L.g,dd,L.hpa);
+    if((prev[1]<=0&&v[1]>0||prev[1]>=0&&v[1]<0)&&prev[0]+v[0]>0){var t=prev[1]/(prev[1]-v[1]),fr=fp+t*(f-fp);if(Math.abs(fr-f0)<bd){bd=Math.abs(fr-f0);best=fr;}}
+    prev=v;fp=f;}
+  return best;
+}
+function solveTune(f0){
+  var L=setupLoop(),mode=S.ip|0,P=SR/f0,om=2*Math.PI*f0/SR,Tcur=dlyFloat();
+  var rest=restAt(f0,L.coefs,L.g,L.hpa),phi=Math.atan2(rest[1],rest[0]);
+  var Tmin=mode===1?1.5:mode===2?2:1,Tmax=3*SR;
+  var k=Math.round(Tcur/P-phi/(2*Math.PI)),T=(k+phi/(2*Math.PI))*P;
+  while(T<Tmin){k++;T=(k+phi/(2*Math.PI))*P;}
+  while(T>Tmax&&k>0){k--;T=(k+phi/(2*Math.PI))*P;}
+  if(T<Tmin||T>Tmax)return {err:'No delay in range lines the loop up on '+hz2(f0)+'.'};
+  var tf=mode===1?f0:S.tf,dd;
+  if(mode===0){ // whole samples: the better of the two neighbours
+    var best=null;[Math.floor(T),Math.ceil(T)].forEach(function(c){c=Math.max(1,c);var r=ringNear(f0,L,delayDesc(c,0,0),0.06);if(r&&(!best||Math.abs(Math.log(r/f0))<Math.abs(Math.log(best.r/f0))))best={T:c,r:r};});
+    if(!best)return {err:'The loop has no phase crossing near '+hz2(f0)+' with whole samples.'};
+    T=best.T;
+  }else{
+    for(var it=0;it<12;it++){var v=loopAt(f0,L.coefs,L.g,delayDesc(T,mode,tf),L.hpa),e=Math.atan2(v[1],v[0]);if(Math.abs(e)<1e-10)break;T+=e/om;}
+    if(T<Tmin||T>Tmax)return {err:'No delay in range lines the loop up on '+hz2(f0)+'.'};
+  }
+  dd=delayDesc(T,mode,tf);
+  var ring=ringNear(f0,L,dd,0.06),q=ring?loopAt(ring,L.coefs,L.g,dd,L.hpa):[0,0];
+  var p=pOfT(T);if(p===null)return {err:'That pitch needs a delay of '+T.toFixed(2)+' samples, which the knob cannot reach (it runs from 1 sample, then 0.05 ms, up to 3 s).'};
+  return {T:T,p:p,k:k,ring:ring,cents:ring?1200*Math.log2(ring/f0):0,gdb:10*Math.log10(q[0]*q[0]+q[1]*q[1]+1e-30)};
+}
+$('tuneb').onclick=function(){
+  var f0=parsePitch($('tunef').value);
+  if(!f0){say('Type a frequency in Hz (20 up to '+Math.round(SR*0.3)+') or a note such as A4, C#3 or Bb2.');return;}
+  var r=solveTune(f0);if(r.err){say(r.err);return;}
+  S.dlyp=r.p;S.tf=f0;syncCtl();dirty();push();
+  var m=S.ip?'Tuned to '+hz2(f0)+'. Delay set to '+r.T.toFixed(3)+' samples. Predicted ring: '+hz2(r.ring)+' ('+sgn(r.cents)+' cents). '
+    :'Whole samples only: the nearest delay is '+r.T+' samples, which should ring at '+hz2(r.ring)+' ('+sgn(r.cents)+' cents off '+hz2(f0)+'). Allpass or Cubic would land it exactly. ';
+  m+=r.gdb>0?'Loop gain there is '+sgn(r.gdb)+' dB, so it can ring.':'Loop gain there is '+sgn(r.gdb)+' dB, under 0 dB, so it will not ring yet. Boost a band near '+hz2(f0)+' or raise the gain by '+(-r.gdb+0.1).toFixed(1)+' dB or more.';
+  say(m);
+};
+function zeroCrossF(x,sr){ // pitch from rising zero crossings, using only periods that agree with the typical one
+  var xs=[],per=[],i;for(i=1;i<x.length;i++)if(x[i-1]<=0&&x[i]>0)xs.push(i-1-x[i-1]/(x[i]-x[i-1]));
+  if(xs.length<12)return 0;
+  for(i=1;i<xs.length;i++)per.push(xs[i]-xs[i-1]);
+  var med=per.slice().sort(function(a,b){return a-b})[per.length>>1],s=0,n=0;
+  for(i=0;i<per.length;i++)if(Math.abs(per[i]/med-1)<0.02){s+=per[i];n++;}
+  return n<8?0:sr/(s/n);
+}
+var tuning=false;
+$('fineb').onclick=async function(){
+  if(tuning)return;
+  var f0=S.tf;
+  if(!(f0>0)){say('Press Tune first, so there is a pitch to aim for.');return;}
+  if(!S.ip){say('Fine-tune needs Allpass or Cubic: whole samples cannot move in smaller steps.');return;}
+  if(!ctx||!running||!an){say('Start the loop first, then fine-tune.');return;}
+  tuning=true;$('fineb').disabled=true;$('tuneb').disabled=true;
+  try{
+    var n=0,fm=0;
+    for(var it=0;it<7;it++){
+      say('Listening…'+(n?' ('+n+' correction'+(n===1?'':'s')+' so far)':''));
+      await new Promise(function(r){setTimeout(r,it?600:900)});
+      if(!td)td=new Float32Array(an.fftSize);
+      an.getFloatTimeDomainData(td);
+      var rms=0;for(var i=0;i<td.length;i++)rms+=td[i]*td[i];rms=Math.sqrt(rms/td.length);
+      fm=rms>1e-3?zeroCrossF(td,SR):0;
+      if(!fm){say('No clear single tone to measure. Raise the gain or press Kick, and boost a band near '+hz2(f0)+'.');return;}
+      var cents=1200*Math.log2(fm/f0);
+      if(Math.abs(cents)<0.4){say('Measured '+hz2(fm)+' ('+sgn(cents)+' cents off '+hz2(f0)+') after '+n+' correction'+(n===1?'':'s')+'. Done.');return;}
+      if(Math.abs(cents)>150){say('The loop is ringing at '+hz2(fm)+', not near '+hz2(f0)+', so there is nothing to correct. Another tone is winning: look at the dots in the graph, or cut that tone.');return;}
+      if(it===6)break;
+      var L=setupLoop(),T=dlyFloat(),dT=Math.max(0.02,T*1e-4);
+      var r1=ringNear(fm,L,delayDesc(T+dT,S.ip,S.tf),0.05),r0=ringNear(fm,L,delayDesc(T-dT,S.ip,S.tf),0.05);
+      var slope=r1&&r0?(r1-r0)/(2*dT):-fm/Math.max(T,1),lim=Math.max(1,T*0.02),step=Math.max(-lim,Math.min(lim,(f0-fm)/slope)),p=pOfT(T+step);
+      if(p===null){say('The correction would take the delay out of the knob\'s range.');return;}
+      S.dlyp=p;syncCtl();dirty();push();n++;
+    }
+    say('Stopped after '+n+' corrections at '+hz2(fm)+' ('+sgn(1200*Math.log2(fm/f0))+' cents off '+hz2(f0)+'). The tone may be wandering; try a narrower filter or a lower gain.');
+  }finally{tuning=false;$('fineb').disabled=false;$('tuneb').disabled=false;}
+};
+
+// ---------- EQ graph ----------
+var gc=$('eq'),gx=gc.getContext('2d'),gsel=10,gdown=false,glast=null;
+var PL=34,PR=6,PT=8,PB=20,fpos=function(f){return Math.log(f/20)/Math.log(1000)},BX=GF.map(fpos),YR=24;
+function setBand(i,v){v=Math.max(-RNG,Math.min(RNG,Math.round(v*2)/2));if(S.eq[i]===v)return;S.eq[i]=v;dirty();push();}
+function eqread(){var v=S.eq[gsel];$('eqr').textContent='Band '+GT[gsel]+' Hz: '+(v>0?'+':'')+v.toFixed(1)+' dB';}
+function nearest(pos){var b=0;for(var i=1;i<30;i++)if(Math.abs(BX[i]-pos)<Math.abs(BX[b]-pos))b=i;return b;}
+function ptr(e){var r=gc.getBoundingClientRect();return{pos:(e.clientX-r.left-PL)/(r.width-PR-PL),db:YR-(e.clientY-r.top-PT)/(r.height-PB-PT)*2*YR};}
+function paintAt(e){var p=ptr(e);
+  if(glast&&glast.pos!==p.pos){var lo=Math.min(glast.pos,p.pos),hi=Math.max(glast.pos,p.pos);for(var i=0;i<30;i++)if(BX[i]>=lo&&BX[i]<=hi)setBand(i,glast.db+(p.db-glast.db)*(BX[i]-glast.pos)/(p.pos-glast.pos));}
+  gsel=nearest(p.pos);setBand(gsel,p.db);glast=p;eqread();}
+gc.addEventListener('pointerdown',function(e){gc.setPointerCapture(e.pointerId);gdown=true;glast=null;gc.focus();paintAt(e);});
+gc.addEventListener('pointermove',function(e){if(gdown)paintAt(e);else{gsel=nearest(ptr(e).pos);eqread();}});
+var gup=function(){gdown=false;glast=null;};gc.addEventListener('pointerup',gup);gc.addEventListener('pointercancel',gup);
+gc.addEventListener('dblclick',function(e){setBand(nearest(ptr(e).pos),0);eqread();});
+gc.addEventListener('keydown',function(e){var s=e.shiftKey?3:1,h=true;
+  if(e.key==='ArrowLeft')gsel=Math.max(0,gsel-1);else if(e.key==='ArrowRight')gsel=Math.min(29,gsel+1);
+  else if(e.key==='ArrowUp')setBand(gsel,S.eq[gsel]+s);else if(e.key==='ArrowDown')setBand(gsel,S.eq[gsel]-s);
+  else if(e.key==='0'||e.key==='Delete'||e.key==='Backspace')setBand(gsel,0);else h=false;
+  if(h){e.preventDefault();eqread();}});
+var fd=null,td=null;
+function cv(c){return AH.fit(c).slice(1);} // [width, height, dpr]
+function drawEQ(){
+  if(dirtyF)compute();
+  var z=cv(gc),W=z[0],H=z[1],dpr=z[2],l=PL*dpr,r=W-PR*dpr,t=PT*dpr,b=H-PB*dpr,pw=r-l,ph=b-t;
+  var X=function(f){return l+fpos(f)*pw},Y=function(db){return t+(YR-db)/(2*YR)*ph},cl=function(y){return Math.max(t,Math.min(b,y))};
+  var acc=css('--trace')||'#f2b632',lp=css('--loop')||'#9d97e8';
+  gx.clearRect(0,0,W,H);gx.font=(11*dpr)+'px system-ui,sans-serif';gx.lineWidth=dpr;gx.textBaseline='middle';gx.textAlign='right';
+  for(var db=-YR;db<=YR;db+=12){gx.strokeStyle=db?'rgba(255,255,255,.1)':'rgba(255,255,255,.45)';gx.beginPath();gx.moveTo(l,Y(db));gx.lineTo(r,Y(db));gx.stroke();gx.fillStyle='#8f9ca3';gx.fillText((db>0?'+':'')+db,l-5*dpr,Y(db));}
+  gx.textAlign='center';gx.textBaseline='top';
+  [[31.5,'31'],[63,'63'],[125,'125'],[250,'250'],[500,'500'],[1000,'1k'],[2000,'2k'],[4000,'4k'],[8000,'8k'],[16000,'16k']].forEach(function(a){gx.strokeStyle='rgba(255,255,255,.06)';gx.beginPath();gx.moveTo(X(a[0]),t);gx.lineTo(X(a[0]),b);gx.stroke();gx.fillStyle='#8f9ca3';gx.fillText(a[1],X(a[0]),b+4*dpr);});
+  if(an&&running){if(!fd)fd=new Uint8Array(an.frequencyBinCount);an.getByteFrequencyData(fd);var ny=SR/2,n=fd.length;gx.globalAlpha=.18;gx.fillStyle=acc;gx.beginPath();gx.moveTo(l,b);
+    for(var x=0;x<=pw;x+=2){var f=20*Math.pow(1000,x/pw),i=Math.min(n-1,Math.round(f/ny*n));gx.lineTo(l+x,b-fd[i]/255*ph*.9);}gx.lineTo(r,b);gx.closePath();gx.fill();gx.globalAlpha=1;}
+  var bw=Math.max(2*dpr,pw*0.0334*0.6);
+  for(var i=0;i<30;i++){var v=S.eq[i],x=X(GF[i]);gx.globalAlpha=S.eqOn?.55:.18;gx.fillStyle=v>=0?acc:'#7f93a6';gx.fillRect(x-bw/2,Math.min(Y(0),Y(v)),bw,Math.max(dpr,Math.abs(Y(v)-Y(0))));
+    if(i===gsel){gx.globalAlpha=1;gx.strokeStyle='#fff';gx.strokeRect(x-bw/2,t,bw,ph);}}
+  gx.globalAlpha=1;
+  var cu=cache.curve;
+  gx.globalAlpha=.3;gx.fillStyle=acc;gx.beginPath();gx.moveTo(l,Y(0));for(var k=0;k<cu.length;k++)gx.lineTo(l+k/400*pw,Math.min(cl(Y(cu[k])),Y(0)));gx.lineTo(r,Y(0));gx.closePath();gx.fill();gx.globalAlpha=1;
+  gx.strokeStyle=acc;gx.lineWidth=2*dpr;gx.beginPath();for(var k=0;k<cu.length;k++){var yy=cl(Y(cu[k]));if(k)gx.lineTo(l+k/400*pw,yy);else gx.moveTo(l,yy);}gx.stroke();gx.lineWidth=dpr;
+  var ring=cache.tones.filter(function(q){return q[1]>0}),top=ring.length?ring[0][1]:0;
+  gx.fillStyle=lp;ring.slice(0,60).forEach(function(q,j){if(q[0]<20)return;var rr=(j===0?6:3+2*Math.min(1,q[1]/Math.max(0.1,top)))*dpr;gx.beginPath();gx.arc(X(q[0]),cl(Y(q[1])),rr,0,7);gx.fill();});
+  gx.fillStyle='#c9d1d6';gx.textAlign='left';gx.textBaseline='top';gx.fillText('Loop gain round the loop (gain + all filters that are on)',l+8*dpr,t+6*dpr);
+}
+
+// ---------- scope and spectrum ----------
+var sc=$('sco'),sx=sc.getContext('2d'),sp=$('spe'),px=sp.getContext('2d'),lastPk=0,lastT=0;
+function peak(){ // strongest spectral peak, with parabolic interpolation
+  var n=fd.length,bi=1;for(var i=2;i<n-1;i++)if(fd[i]>fd[bi])bi=i;
+  if(fd[bi]<40)return 0;
+  var a=fd[bi-1],b0=fd[bi],c=fd[bi+1],d=(a-c)/(2*(a-2*b0+c)||1);return (bi+d)*SR/an.fftSize;
+}
+function drawScopes(){
+  var acc=css('--trace')||'#f2b632',z=cv(sc),W=z[0],H=z[1],dpr=z[2];sx.clearRect(0,0,W,H);
+  sx.strokeStyle='rgba(255,255,255,.12)';sx.lineWidth=dpr;sx.beginPath();sx.moveTo(0,H/2);sx.lineTo(W,H/2);sx.stroke();
+  var z2=cv(sp),W2=z2[0],H2=z2[1];px.clearRect(0,0,W2,H2);
+  if(!(an&&running))return;
+  if(!td)td=new Float32Array(an.fftSize);an.getFloatTimeDomainData(td);
+  var pk=peak(),rms=0;for(var i=0;i<td.length;i++)rms+=td[i]*td[i];rms=Math.sqrt(rms/td.length);
+  // show about 3 periods of the strongest tone (or 20 ms), triggered on a rising zero crossing
+  var span=Math.min(td.length/2,Math.round(pk>0?Math.max(64,3*SR/pk):SR*0.02)),st0=0;
+  for(var i=1;i<td.length-span;i++)if(td[i-1]<=0&&td[i]>0){st0=i;break;}
+  sx.strokeStyle=acc;sx.lineWidth=1.6*dpr;sx.beginPath();
+  for(var x=0;x<W;x++){var v=td[st0+Math.floor(x/W*span)];var y=H/2-v*H*0.45;if(x)sx.lineTo(x,y);else sx.moveTo(x,y);}sx.stroke();
+  // spectrum
+  var n=fd.length,ny=SR/2;px.fillStyle=acc;px.globalAlpha=.8;px.beginPath();px.moveTo(0,H2);
+  for(var x=0;x<=W2;x+=2){var f=20*Math.pow(1000,x/W2),lo=Math.floor(f/ny*n),hi=Math.max(lo+1,Math.floor(20*Math.pow(1000,(x+2)/W2)/ny*n)),m=0;for(var j=lo;j<hi&&j<n;j++)if(fd[j]>m)m=fd[j];px.lineTo(x,H2-m/255*H2*0.92);}
+  px.lineTo(W2,H2);px.closePath();px.fill();px.globalAlpha=1;
+  px.fillStyle='#8f9ca3';px.font=(11*dpr)+'px system-ui,sans-serif';px.textBaseline='bottom';
+  [[100,'100'],[1000,'1k'],[10000,'10k']].forEach(function(a){var x=fpos(a[0])*W2;px.fillRect(x,0,dpr,H2);px.fillText(a[1],x+3*dpr,H2-2*dpr);});
+  var now=performance.now();
+  if(now-lastT>250){lastT=now;var lv=20*Math.log10(rms+1e-12);
+    $('meas').textContent=lv<-90?'Silent. Raise the gain, boost a band, or press Kick.':'Strongest tone: '+(pk?fmtF(pk):'none clear')+'. Level in the loop: '+lv.toFixed(1)+' dBFS RMS.';}
+}
+function frame(){requestAnimationFrame(frame);drawEQ();MINI.forEach(drawMini);drawScopes();inMeter();}
+frame();eqread();
+</script>

@@ -1,0 +1,440 @@
+<title>Auto_hostile RASER</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="ah-core.css">
+<style>
+/* Shared look comes from ah-core.css (Auto_hostile engine). Layout: one column, scopes first, knobs grouped below. */
+h2{font-size:1.1rem;font-weight:600;margin:0 0 2px}
+h3{font-size:.95rem;margin:12px 0 6px}
+.warn{border-left:3px solid var(--acc);padding:2px 0 2px 10px;margin:0 0 14px;color:var(--mute);max-width:70ch}
+.grp>p{margin:0 0 10px;color:var(--mute);font-size:.95rem;max-width:70ch}
+#spg{height:240px}#env{height:150px}#port{height:auto;aspect-ratio:1/1;max-height:330px}#inv{height:150px}
+button{min-height:38px}
+select{min-height:36px;max-width:100%}
+.g{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 22px}
+.c{align-items:baseline}
+.c output{color:var(--ink);font-weight:500}
+.c small{grid-column:1/-1;color:var(--mute);font-size:.86rem;line-height:1.3}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;flex-wrap:wrap;max-width:100%}
+.seg label{position:relative;cursor:pointer}.seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.seg span{display:block;padding:8px 14px;min-height:38px}
+.seg input:checked+span{background:var(--btn);color:var(--btnink)}
+.seg input:focus-visible+span{outline:2px solid var(--acc);outline-offset:-2px}
+.state{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.pill{border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-variant-numeric:tabular-nums;color:var(--mute)}
+.pill b{color:var(--ink);font-weight:600}
+.pill.on{border-color:var(--acc)}.pill.chaos{border-color:#d9480f;color:var(--ink)}
+.pag{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,330px);gap:14px}
+@media (max-width:720px){.pag{grid-template-columns:minmax(0,1fr)}}
+.readout{font-variant-numeric:tabular-nums;color:var(--ink);margin:6px 0 0;min-height:1.4em}
+.status{color:var(--mute);min-height:1.4em;margin:6px 0 0}
+details{border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-top:10px}
+summary{cursor:pointer;font-weight:600}
+.notes p{margin:6px 0;max-width:70ch;color:var(--mute)}.notes b{color:var(--ink)}
+</style>
+<main>
+<p class="brand">Auto_hostile</p>
+<h1>RASER</h1>
+<p class="sub">A nuclear-spin feedback oscillator. Hyperpolarised spins sit inside a tuned coil. Their precession induces a current, the current's field tips more spins into step, and above a threshold the sample starts to sing by itself, with no pulse and no input. Several lines in one coil pull on each other, beat, and can turn chaotic.</p>
+<p class="warn">Turn your volume down first. A RASER switching on from silence can jump in level. Protect speakers adds the same protection as every Auto_hostile page: a 30 Hz high-pass, a limiter that holds sustained level to about −16 dBFS RMS, a −3 dBFS ceiling and a half-second fade-in.</p>
+
+<section class="grp" aria-labelledby="h-run">
+<h2 id="h-run">Run it</h2>
+<div class="bar" style="margin-top:4px">
+<button id="go">Start</button>
+<button id="fresh" class="alt" disabled title="Restore full inversion on every line">Fresh parahydrogen</button>
+<button id="quench" class="alt" disabled title="Destroy all magnetisation and inversion">Quench</button>
+<button id="rec" class="alt" disabled>Record</button>
+<button id="save" class="alt" hidden>Save WAV</button>
+<button id="saveflac" class="alt" hidden>Save FLAC</button>
+<label class="chk"><input type="checkbox" id="protk" checked> Protect speakers</label>
+</div>
+<div class="bar"><label class="chk" for="preset">Preset</label><select id="preset"></select></div>
+<p id="pdesc" class="sub" style="margin:4px 0 0"></p>
+<div class="state" aria-live="polite"><span class="pill" id="sThr"></span><span class="pill" id="sLines"></span><span class="pill" id="sChaos"></span></div>
+<p id="rmsg" class="status" aria-live="polite"></p>
+</section>
+
+<section class="grp" aria-labelledby="h-look">
+<h2 id="h-look">What the coil hears</h2>
+<p>Everything here is the signal in the coil, in the frame of the coil's own resonance: 0 Hz is the coil frequency, and the lines sit at their offsets from it.</p>
+<canvas id="spg" role="img" aria-label="Rolling spectrogram of the coil signal over the last 20 seconds"></canvas>
+<p class="sub" style="margin-top:6px">Spectrogram, last 20 s. Brighter is louder. Ticks on the right mark where each line would sit on its own; drift away from them is frequency pulling, and new lines between them are combination tones.</p>
+<div class="pag">
+<div><h3>Loudness, last 20 s</h3><canvas id="env" role="img" aria-label="Loudness of the coil signal over the last 20 seconds"></canvas>
+<h3>Inversion of each line</h3><canvas id="inv" role="img" aria-label="Current inversion of each line, with its threshold"></canvas>
+<p class="sub" style="margin-top:6px">Up is inverted (able to emit), down is spent. The tick on each bar is the inversion that line would need to oscillate on its own.</p></div>
+<div><h3>Mode portrait</h3><canvas id="port" role="img" aria-label="The coil signal as a point in the plane, last two seconds"></canvas>
+<p class="sub" style="margin-top:6px">The coil signal as a point in the plane (the two receiver channels). One steady line is a dot or a circle, two lines a rosette, chaos a tangle that never closes.</p></div>
+</div>
+</section>
+
+<section class="grp" aria-labelledby="h-knobs">
+<h2 id="h-knobs">Knobs</h2>
+<h3 id="l-lines">Lines</h3>
+<div class="seg" role="radiogroup" aria-labelledby="l-lines"><label><input type="radio" name="n" value="1"><span>Singlet</span></label><label><input type="radio" name="n" value="2" checked><span>Doublet</span></label><label><input type="radio" name="n" value="3"><span>Triplet</span></label><label><input type="radio" name="n" value="4"><span>Quartet</span></label></div>
+<p class="sub" style="margin-top:6px">A J-coupled multiplet. The lines share the spins in the binomial ratio (1:1, 1:2:1, 1:3:3:1), so outer lines of a quartet need much more gain to light up.</p>
+<div class="g">
+<div class="c"><label for="eta">Gain above threshold</label><output id="etao"></output><input type="range" id="eta" min="-1.6" max="4.1" step="0.01"><small>How strongly the coil feeds back on the spins, relative to their losses. Above ×1 a single line starts to oscillate.</small></div>
+<div class="c"><label for="J">Line spacing J</label><output id="Jo"></output><input type="range" id="J" min="-1.6" max="3.7" step="0.01"><small>Close lines pull on each other and make combination tones; far lines beat.</small></div>
+<div class="c"><label for="pump">Re-polarisation rate</label><output id="pumpo"></output><input type="range" id="pump" min="0" max="20" step="0.1"><small>How fast fresh parahydrogen restores the inversion. 0 gives one burst, then silence.</small></div>
+<div class="c"><label for="T2">Spin coherence time T₂</label><output id="T2o"></output><input type="range" id="T2" min="-3.9" max="1.1" step="0.01"><small>Sets the time scale: how fast things build up, die and wobble.</small></div>
+<div class="c"><label for="psi">Coil detuning</label><output id="psio"></output><input type="range" id="psi" min="-80" max="80" step="1"><small>A detuned coil feeds back with a phase lag. It pulls the frequencies and tips multimode RASERs into chaos.</small></div>
+<div class="c"><label for="noise">Spin noise</label><output id="noiseo"></output><input type="range" id="noise" min="-7" max="-1.5" step="0.05"><small>The thermal fluctuation every oscillation grows from. More noise means a faster start and a rougher tone.</small></div>
+</div>
+<h3>Listening</h3>
+<div class="g">
+<div class="c"><label for="base">Coil pitch</label><output id="baseo"></output><input type="range" id="base" min="3.69" max="7.6" step="0.005"><small>The pitch the coil frequency is mixed down to. A listening choice: the lines keep their real offsets from it.</small></div>
+<div class="c"><label for="vol">Volume</label><output id="volo"></output><input type="range" id="vol" min="0" max="1" step="0.01" value="0.5"></div>
+</div>
+<div class="bar"><label class="chk"><input type="checkbox" id="quad" checked>Quadrature stereo (left = real channel, right = imaginary, like a receiver)</label></div>
+</section>
+
+<section class="grp notes" aria-labelledby="h-real">
+<h2 id="h-real">What is real here</h2>
+<p><b>The physics:</b> spins with an inverted population in a resonant coil, coupled through the field their own current makes (radiation damping), with relaxation, re-polarisation and thermal spin noise. The equations are the standard multimode Maxwell–Bloch form with the coil eliminated because it responds much faster than the spins. Threshold, saturation, frequency pulling, combination tones and chaos come out of these equations; nothing is added to make them happen.</p>
+<p><b>The chaos test:</b> twice a second, two noise-free copies of the model are run from almost the same start, and the page measures how fast they separate (the largest Lyapunov exponent). Above about 0.05 per second the motion is called chaotic.</p>
+<p><b>Simplified or chosen:</b> the lines are an idealised multiplet with equal decay times; real molecules have unequal couplings and decay rates, and a real coil has its own noise and a finite response time. Parameter values are illustrative, in the range reported for parahydrogen RASERs (lines a few Hz apart, time scales of tenths of a second to seconds), not a fit to one experiment. The coil pitch is the mix-down reference: real RASERs run at kHz to MHz.</p>
+<p><b>Not a recording:</b> this is a simulation running live in your browser.</p>
+</section>
+</main>
+<script src="ah-core.js"></script>
+<script>/* RASER model, shared by the audio worklet, the fallback audio path and the chaos test.
+   Self-contained on purpose: the worklet cannot see ah-core.js.
+   Multimode Maxwell-Bloch equations with the coil adiabatically eliminated (radiation-damping feedback),
+   in the frame rotating at the coil's resonance. Line j: transverse magnetisation m_j (complex), inversion d_j.
+     S = sum_k w_k m_k                                  signal in the coil
+     dm_j/dt = (-1/T2 + i 2pi J p_j) m_j + G d_j S      G = (eta/T2) e^{i psi}
+     dd_j/dt = -Re(conj(m_j) G S) + pump (1 - d_j)
+   Without losses and pumping, |m_j|^2 + d_j^2 is conserved for each line. */
+function makeRaser(sr) {
+  const MAX = 8;
+  const P = { n: 2, w: [0.5, 0.5], pos: [-0.5, 0.5], J: 4, eta: 8, T2: 0.3, pump: 2, psi: 0, noise: 1e-4, base: 220 };
+  const mr = new Float64Array(MAX), mi = new Float64Array(MAX), d = new Float64Array(MAX);
+  const kr = new Float64Array(MAX), ki = new Float64Array(MAX), kd = new Float64Array(MAX);
+  const tr = new Float64Array(MAX), ti = new Float64Array(MAX), td = new Float64Array(MAX);
+  let ph = 0, seed = 987654321, Sr = 0, Si = 0;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed + 0.5) / 4294967296; };
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(6.283185307179586 * rnd());
+  function deriv(xr, xi, xd, or, oi, od) {
+    const G2 = 1 / P.T2, g = P.eta * G2, cg = g * Math.cos(P.psi), sg = g * Math.sin(P.psi);
+    let sr_ = 0, si_ = 0;
+    for (let k = 0; k < P.n; k++) { sr_ += P.w[k] * xr[k]; si_ += P.w[k] * xi[k]; }
+    const GSr = cg * sr_ - sg * si_, GSi = cg * si_ + sg * sr_;
+    for (let j = 0; j < P.n; j++) {
+      const dj = 2 * Math.PI * P.J * P.pos[j];
+      or[j] = -G2 * xr[j] - dj * xi[j] + xd[j] * GSr;
+      oi[j] = -G2 * xi[j] + dj * xr[j] + xd[j] * GSi;
+      od[j] = -(xr[j] * GSr + xi[j] * GSi) + P.pump * (1 - xd[j]);
+    }
+  }
+  function step() {
+    const h = 1 / sr, n = P.n;
+    deriv(mr, mi, d, kr, ki, kd);
+    for (let j = 0; j < n; j++) { tr[j] = mr[j] + 0.5 * h * kr[j]; ti[j] = mi[j] + 0.5 * h * ki[j]; td[j] = d[j] + 0.5 * h * kd[j]; }
+    deriv(tr, ti, td, kr, ki, kd);
+    const sn = P.noise * Math.sqrt(2 * h / P.T2);
+    Sr = 0; Si = 0;
+    for (let j = 0; j < n; j++) {
+      mr[j] += h * kr[j] + (sn ? sn * gauss() : 0); mi[j] += h * ki[j] + (sn ? sn * gauss() : 0); d[j] += h * kd[j];
+      Sr += P.w[j] * mr[j]; Si += P.w[j] * mi[j];
+    }
+    ph += 2 * Math.PI * P.base / sr; if (ph > 6.283185307179586) ph -= 6.283185307179586;
+  }
+  function set(q) {
+    const old = P.n; Object.assign(P, q);
+    for (let j = old; j < P.n; j++) { mr[j] = 0; mi[j] = 0; d[j] = 1; }
+  }
+  function refill() { for (let j = 0; j < MAX; j++) d[j] = 1; }
+  function quench() { for (let j = 0; j < MAX; j++) { mr[j] = 0; mi[j] = 0; d[j] = 0; } }
+  function reset() { quench(); refill(); }
+  reset();
+  return {
+    P, set, step, refill, quench, reset, mr, mi, d,
+    get S() { return [Sr, Si]; }, get phase() { return ph; },
+    setSeed(s) { seed = s >>> 0; },
+  };
+}
+// largest Lyapunov exponent of the noise-free model at the current settings (two copies, renormalised)
+function lyapunov(P, seconds) {
+  const sr = 2000, a = makeRaser(sr), b = makeRaser(sr), q = Object.assign({}, P, { noise: 0 });
+  a.set(q); b.set(q); a.reset(); b.reset(); a.mr[0] = 1e-3; b.mr[0] = 1e-3; if (q.n > 1) { a.mr[1] = 7e-4; b.mr[1] = 7e-4; }
+  for (let i = 0; i < 8 * sr; i++) { a.step(); b.step(); }
+  b.mr[0] += 1e-8;
+  const dist = () => { let s = 0; for (let j = 0; j < q.n; j++) s += (a.mr[j] - b.mr[j]) ** 2 + (a.mi[j] - b.mi[j]) ** 2 + (a.d[j] - b.d[j]) ** 2; return Math.sqrt(s); };
+  const d0 = dist(); let sum = 0, T = 0;
+  const blocks = Math.round((seconds || 30) / 0.5);
+  for (let k = 0; k < blocks; k++) {
+    for (let i = 0; i < sr / 2; i++) { a.step(); b.step(); }
+    const dd = dist(); if (!(dd > 0)) break; sum += Math.log(dd / d0); T += 0.5;
+    const f = d0 / dd; for (let j = 0; j < q.n; j++) { b.mr[j] = a.mr[j] + (b.mr[j] - a.mr[j]) * f; b.mi[j] = a.mi[j] + (b.mi[j] - a.mi[j]) * f; b.d[j] = a.d[j] + (b.d[j] - a.d[j]) * f; }
+  }
+  let amp = 0; for (let i = 0; i < sr; i++) { a.step(); amp = Math.max(amp, Math.hypot(...a.S)); }
+  return { lambda: T ? sum / T : 0, amp };
+}
+
+</script>
+<script>'use strict';
+if (!window.AH) document.getElementById('rmsg').textContent = 'The page could not load its engine file (ah-core.js). Reload the page.';
+const $ = AH.$, css = AH.css, store = AH.store;
+const BIN = { 1: [[1], [0]], 2: [[0.5, 0.5], [-0.5, 0.5]], 3: [[0.25, 0.5, 0.25], [-1, 0, 1]], 4: [[1 / 8, 3 / 8, 3 / 8, 1 / 8], [-1.5, -0.5, 0.5, 1.5]] };
+const DEC = 500; // samples per second of the coil signal sent to the views
+const PRESETS = [
+  ['Beating doublet', 'Two lines 4 Hz apart, both above threshold: a steady chord that beats.', { n: 2, J: 4, eta: 8, pump: 2, T2: 0.3, psi: 0, noise: 1e-4 }],
+  ['Pure line', 'One line, three times over threshold: grows out of the noise, then holds one very pure pitch.', { n: 1, J: 4, eta: 3, pump: 2, T2: 0.3, psi: 0, noise: 1e-4 }],
+  ['Silent: below threshold', 'Gain under ×1: the coil hears only spin noise. Push the gain past 1 to hear it switch on.', { n: 1, J: 4, eta: 0.8, pump: 2, T2: 0.3, psi: 0, noise: 1e-4 }],
+  ['Pulled doublet (chaotic)', 'Two lines only 1 Hz apart pull on each other through the coil: a wandering, combination-tone texture.', { n: 2, J: 1, eta: 8, pump: 2, T2: 0.3, psi: 0, noise: 1e-4 }],
+  ['Quartet comb', 'A 1:3:3:1 quartet driven hard: the lines plus a comb of combination tones.', { n: 4, J: 4, eta: 25, pump: 2, T2: 0.3, psi: 0, noise: 1e-4 }],
+  ['Detuned quartet (chaotic)', 'The same quartet with the coil detuned by 50°: the phase lag tips it into chaos.', { n: 4, J: 4, eta: 25, pump: 2, T2: 0.3, psi: 50, noise: 1e-4 }],
+  ['One shot', 'No re-polarisation: one superradiant burst, then the spins are spent. Press Fresh parahydrogen to fire again.', { n: 1, J: 4, eta: 6, pump: 0, T2: 0.3, psi: 0, noise: 1e-4 }],
+];
+const S = {
+  q: Object.assign({}, PRESETS[0][2], { base: 220 }), vol: 0.5, quad: true,
+  ctx: null, node: null, gain: null, running: false, fallback: false,
+  ring: new Float32Array(DEC * 20 * 2), rw: 0, rn: 0, d: [], amp: [],
+  rec: null, recN: 0, lam: null, lamFor: '', recBlob: null,
+};
+const simParams = () => { const [w, pos] = BIN[S.q.n]; return Object.assign({}, S.q, { w, pos, psi: S.q.psi * Math.PI / 180 }); };
+
+// ---------- controls ----------
+const LOG = { eta: [Math.exp, Math.log], J: [Math.exp, Math.log], T2: [Math.exp, Math.log], base: [Math.exp, Math.log], noise: [(v) => Math.pow(10, v), Math.log10] };
+const fmt = {
+  eta: (v) => '×' + (v < 10 ? v.toFixed(1) : Math.round(v)),
+  J: (v) => (v < 10 ? v.toFixed(1) : Math.round(v)) + ' Hz',
+  pump: (v) => (v === 0 ? 'off' : v.toFixed(1) + ' per s'),
+  T2: (v) => (v < 1 ? Math.round(v * 1000) + ' ms' : v.toFixed(2) + ' s'),
+  psi: (v) => (v > 0 ? '+' : '') + v + '°',
+  noise: (v) => v.toExponential(0),
+  base: (v) => Math.round(v) + ' Hz',
+  vol: (v) => Math.round(v * 100) + '%',
+};
+function syncControls() {
+  for (const k of ['eta', 'J', 'pump', 'T2', 'psi', 'noise', 'base']) {
+    const v = S.q[k], el = $(k); el.value = String(LOG[k] ? LOG[k][1](v) : v); $(k + 'o').textContent = fmt[k](v);
+  }
+  $('vol').value = String(S.vol); $('volo').textContent = fmt.vol(S.vol);
+  document.querySelector('input[name=n][value="' + S.q.n + '"]').checked = true;
+}
+function send(extra) {
+  const p = simParams();
+  if (S.node && S.node.port) S.node.port.postMessage(Object.assign({ type: 'set', p, vol: S.vol, quad: S.quad }, extra || {}));
+  else if (S.fb) { S.fb.sim.set(p); S.fb.vol = S.vol; S.fb.quad = S.quad; if (extra && extra.action) S.fb.sim[extra.action](); }
+  scheduleLyap();
+}
+for (const k of ['eta', 'J', 'pump', 'T2', 'psi', 'noise', 'base']) {
+  $(k).addEventListener('input', () => {
+    const raw = +$(k).value; S.q[k] = LOG[k] ? LOG[k][0](raw) : raw;
+    if (k === 'eta' || k === 'J' || k === 'T2') S.q[k] = +S.q[k].toPrecision(3);
+    $(k + 'o').textContent = fmt[k](S.q[k]); $('preset').value = ''; $('pdesc').textContent = 'Your own setting.'; send(); S.rangeKey = '';
+  });
+}
+$('vol').addEventListener('input', () => { S.vol = +$('vol').value; $('volo').textContent = fmt.vol(S.vol); send(); store.set('rs.vol', String(S.vol)); });
+$('quad').addEventListener('change', () => { S.quad = $('quad').checked; send(); });
+document.querySelectorAll('input[name=n]').forEach((e) => e.addEventListener('change', () => { S.q.n = +e.value; $('preset').value = ''; $('pdesc').textContent = 'Your own setting.'; send(); S.rangeKey = ''; }));
+PRESETS.forEach(([t], i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = t; $('preset').appendChild(o); });
+const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Your own setting'; $('preset').appendChild(o0);
+function applyPreset(i) {
+  const [, desc, q] = PRESETS[i]; S.q = Object.assign({}, q, { base: S.q.base }); $('preset').value = String(i); $('pdesc').textContent = desc;
+  syncControls(); send({ action: 'reset' }); S.rangeKey = '';
+}
+$('preset').addEventListener('change', () => { if ($('preset').value !== '') applyPreset(+$('preset').value); });
+
+// ---------- audio ----------
+const WORKLET = () => `${makeRaser.toString()}
+class RaserProc extends AudioWorkletProcessor {
+  constructor() {
+    super(); this.sim = makeRaser(sampleRate); this.vol = 0.5; this.quad = true; this.rec = false;
+    this.D = Math.max(1, Math.round(sampleRate / ${DEC})); this.acc = [0, 0, 0]; this.buf = []; this.recL = []; this.recR = [];
+    this.port.onmessage = (e) => { const m = e.data;
+      if (m.type === 'set') { this.sim.set(m.p); this.vol = m.vol; this.quad = m.quad; if (m.action) this.sim[m.action](); }
+      else if (m.type === 'rec') this.rec = m.on; };
+  }
+  process(inputs, outputs) {
+    const out = outputs[0], L = out[0], R = out[1] || out[0], sim = this.sim, n = L.length, g = this.vol * 1.8;
+    for (let i = 0; i < n; i++) {
+      sim.step(); const [sr, si] = sim.S, c = Math.cos(sim.phase), s = Math.sin(sim.phase);
+      const re = sr * c - si * s, im = sr * s + si * c;
+      const l = Math.tanh(g * re), r = this.quad ? Math.tanh(g * im) : l;
+      L[i] = l; if (out[1]) R[i] = r;
+      this.acc[0] += sr; this.acc[1] += si; this.acc[2]++;
+      if (this.acc[2] >= this.D) { this.buf.push(this.acc[0] / this.acc[2], this.acc[1] / this.acc[2]); this.acc = [0, 0, 0]; }
+    }
+    if (this.rec) { this.recL.push(L.slice()); this.recR.push((out[1] || L).slice()); }
+    if (this.buf.length >= 24) {
+      const k = sim.P.n, d = [], a = [];
+      for (let j = 0; j < k; j++) { d.push(sim.d[j]); a.push(Math.hypot(sim.mr[j], sim.mi[j])); }
+      const msg = { s: new Float32Array(this.buf), d, a };
+      if (this.recL.length) { msg.l = this.recL; msg.r = this.recR; this.recL = []; this.recR = []; }
+      this.port.postMessage(msg); this.buf = [];
+    }
+    return true;
+  }
+}
+registerProcessor('raser', RaserProc);`;
+function onData(m) {
+  const s = m.s;
+  for (let i = 0; i < s.length; i += 2) { S.ring[S.rw * 2] = s[i]; S.ring[S.rw * 2 + 1] = s[i + 1]; S.rw = (S.rw + 1) % (S.ring.length / 2); if (S.rn < S.ring.length / 2) S.rn++; }
+  S.d = m.d; S.amp = m.a; S.newPts = (S.newPts || 0) + s.length / 2;
+  if (m.l && S.rec) { for (let i = 0; i < m.l.length; i++) { S.rec.l.push(m.l[i]); S.rec.r.push(m.r[i]); S.recN += m.l[i].length; } if (S.recN > S.ctx.sampleRate * 300) stopRec(); }
+}
+async function start() {
+  if (S.ctx) { if (S.ctx.state === 'suspended') await S.ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; S.ctx = new AC();
+  S.gain = S.ctx.createGain(); S.gain.gain.value = 0;
+  S.prot = await AH.protect(S.ctx, { on: $('protk').checked }); S.gain.connect(S.prot.input); S.prot.output.connect(S.ctx.destination); // engine speaker protection
+  try {
+    await AH.loadWorklet(S.ctx, WORKLET());
+    S.node = new AudioWorkletNode(S.ctx, 'raser', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+    S.node.port.onmessage = (e) => onData(e.data);
+  } catch (e) {
+    S.wErr = String(e && e.message || e);
+    // fallback: the same model on the main thread
+    S.fallback = true; const sp = S.ctx.createScriptProcessor(2048, 0, 2), sim = makeRaser(S.ctx.sampleRate), Dn = Math.round(S.ctx.sampleRate / DEC);
+    S.fb = { sim, vol: S.vol, quad: S.quad }; let acc = [0, 0, 0], buf = [];
+    sp.onaudioprocess = (ev) => {
+      const L = ev.outputBuffer.getChannelData(0), R = ev.outputBuffer.getChannelData(1), g = S.fb.vol * 1.8;
+      for (let i = 0; i < L.length; i++) { sim.step(); const [sr, si] = sim.S, c = Math.cos(sim.phase), s = Math.sin(sim.phase); const re = sr * c - si * s, im = sr * s + si * c; L[i] = Math.tanh(g * re); R[i] = S.fb.quad ? Math.tanh(g * im) : L[i]; acc[0] += sr; acc[1] += si; acc[2]++; if (acc[2] >= Dn) { buf.push(acc[0] / acc[2], acc[1] / acc[2]); acc = [0, 0, 0]; } }
+      const d = [], a = []; for (let j = 0; j < sim.P.n; j++) { d.push(sim.d[j]); a.push(Math.hypot(sim.mr[j], sim.mi[j])); }
+      onData({ s: new Float32Array(buf), d, a, l: S.rec ? [L.slice()] : null, r: S.rec ? [R.slice()] : null }); buf = [];
+    };
+    S.node = sp;
+  }
+  S.node.connect(S.gain); send({ action: 'reset' });
+}
+$('go').onclick = async () => {
+  try {
+    if (!S.running) {
+      await start(); S.running = true; const t = S.ctx.currentTime; S.gain.gain.cancelScheduledValues(t); S.gain.gain.setValueAtTime(S.gain.gain.value, t); S.gain.gain.linearRampToValueAtTime(1, t + 0.5);
+      if (S.ctx.state === 'suspended') await S.ctx.resume();
+      $('go').textContent = 'Pause'; ['fresh', 'quench', 'rec'].forEach((id) => { $(id).disabled = false; });
+    } else {
+      S.running = false; const t = S.ctx.currentTime; S.gain.gain.setValueAtTime(S.gain.gain.value, t); S.gain.gain.linearRampToValueAtTime(0, t + 0.05);
+      setTimeout(() => { if (!S.running) S.ctx.suspend(); }, 80); $('go').textContent = 'Start';
+    }
+  } catch (e) { $('rmsg').textContent = 'This browser would not start audio: ' + (e && e.message ? e.message : e); }
+};
+$('fresh').onclick = () => send({ action: 'refill' });
+$('quench').onclick = () => send({ action: 'quench' });
+
+// ---------- recording ----------
+function startRec() { S.rec = { l: [], r: [] }; S.recN = 0; if (S.node.port) S.node.port.postMessage({ type: 'rec', on: true }); $('rec').textContent = 'Stop recording'; $('save').hidden = true; $('saveflac').hidden = true; $('rmsg').textContent = 'Recording…'; }
+function stopRec() {
+  if (!S.rec) return; if (S.node && S.node.port) S.node.port.postMessage({ type: 'rec', on: false });
+  const r = S.rec; S.rec = null; $('rec').textContent = 'Record';
+  const n = S.recN, sr = S.ctx.sampleRate; if (!n) { $('rmsg').textContent = 'Nothing was recorded.'; return; }
+  S.recF = [AH.concat(r.l), AH.concat(r.r)]; S.recSR = sr; S.recFlac = null;
+  S.recBlob = AH.wav(S.recF, sr); $('save').hidden = false; $('saveflac').hidden = false; $('rmsg').textContent = 'Recorded ' + (n / sr).toFixed(1) + ' s. Press Save WAV or Save FLAC (24-bit, lossless) to keep it.';
+}
+$('protk').addEventListener('change', () => { if (S.prot) S.prot.set($('protk').checked); });
+$('saveflac').onclick = async () => {
+  if (!S.recF) return; const name = 'raser-' + AH.stamp() + '.flac';
+  if (!S.recFlac) S.recFlac = new Blob([await AH.flac(S.recF.map((c) => AH.toInt(c, 24)), S.recSR, 24, (p) => { $('rmsg').textContent = 'Making the FLAC… ' + Math.round(p * 100) + '%'; })], { type: 'audio/flac' });
+  const res = await AH.saveOrZip(S.recFlac, name);
+  $('rmsg').textContent = res === 'saved' ? 'Saved ' + name + '.' : res === 'zipped' ? 'Saved ' + name + '.zip (this view only accepts some file types, so the FLAC is inside a zip).' : res === 'cancelled' ? 'Save cancelled.' : res === 'linked' ? 'Saved ' + name + '. If nothing arrived, open the page in its own tab.' : 'This view cannot save files.';
+};
+$('rec').onclick = () => (S.rec ? stopRec() : startRec());
+$('save').onclick = async () => {
+  if (!S.recBlob) return; const name = 'raser-' + AH.stamp() + '.wav';
+  const res = await AH.save(S.recBlob, name);
+  $('rmsg').textContent = res === 'saved' ? 'Saved ' + name + '.' : res === 'cancelled' ? 'Save cancelled.' : res === 'linked' ? 'Saved ' + name + '. If nothing arrived, open the page in its own tab.' : 'This view cannot save files.';
+};
+
+// ---------- chaos test (noise-free twin runs, on the main thread, ~40 ms) ----------
+let lyT = 0;
+function scheduleLyap() { clearTimeout(lyT); lyT = setTimeout(() => { const p = simParams(), key = JSON.stringify(p); if (key === S.lamFor) return; S.lamFor = key; S.lam = lyapunov(p, 24); updatePills(); }, 250); }
+function thresholds() { const [w] = BIN[S.q.n]; return w.map((x) => 1 / (S.q.eta * x)); }
+function updatePills() {
+  const th = thresholds(), above = th.filter((t) => t < 1).length, n = S.q.n;
+  $('sThr').innerHTML = ''; const b1 = document.createElement('b'); b1.textContent = above ? (above === n ? 'All lines' : above + ' of ' + n + ' lines') : 'No line'; $('sThr').append(b1, ' above threshold on its own');
+  $('sThr').className = 'pill' + (above ? ' on' : '');
+  const lit = S.amp.filter((a) => a > 0.03).length;
+  $('sLines').innerHTML = ''; const b2 = document.createElement('b'); b2.textContent = S.running ? String(lit) : '–'; $('sLines').append(b2, ' of ' + n + (n > 1 ? ' lines' : ' line') + ' oscillating now');
+  $('sLines').className = 'pill' + (lit ? ' on' : '');
+  const L = S.lam; $('sChaos').innerHTML = '';
+  if (L) {
+    const ch = L.amp > 0.02 && L.lambda > 0.05, silent = L.amp <= 0.02, b3 = document.createElement('b');
+    b3.textContent = silent ? 'Silent' : ch ? 'Chaotic' : 'Regular';
+    $('sChaos').append(b3, silent ? ' (no oscillation without noise)' : ' (λ ≈ ' + (Math.abs(L.lambda) < 0.005 ? '0.00' : L.lambda.toFixed(2)) + ' per s)');
+    $('sChaos').className = 'pill' + (ch ? ' chaos' : '');
+  }
+}
+
+// ---------- views ----------
+const fit = AH.fit;
+function ringGet(nBack) { // last nBack points as [re, im] arrays
+  const N = S.ring.length / 2, k = Math.min(nBack, S.rn), re = new Float32Array(nBack), im = new Float32Array(nBack);
+  for (let i = 0; i < k; i++) { const j = ((S.rw - k + i) % N + N) % N; re[nBack - k + i] = S.ring[j * 2]; im[nBack - k + i] = S.ring[j * 2 + 1]; }
+  return [re, im];
+}
+const COLS = 200, NF = 1024, SPGW = new Float32Array(NF).map((_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / NF));
+const scCol = AH.scCol; // engine
+function fRange() { const [, pos] = BIN[S.q.n]; const span = Math.max(...pos.map(Math.abs)) * S.q.J; return Math.min(240, Math.max(4, span * 2.2 + 2)); }
+function spgColumn() {
+  const [re, im] = ringGet(NF); for (let i = 0; i < NF; i++) { re[i] *= SPGW[i]; im[i] *= SPGW[i]; }
+  AH.fft(re, im, false);
+  const R = fRange(), H = S.spgC.height, col = new Uint8ClampedArray(H * 4);
+  for (let y = 0; y < H; y++) {
+    const f = R - (2 * R) * y / (H - 1), b = f / DEC * NF, i0 = Math.floor(b), fr = b - i0, k0 = ((i0 % NF) + NF) % NF, k1 = (k0 + 1) % NF;
+    const m = (Math.hypot(re[k0], im[k0]) * (1 - fr) + Math.hypot(re[k1], im[k1]) * fr) / (NF * 0.25), db = 20 * Math.log10(m + 1e-9), v = Math.max(0, (db + 48) / 48), q = scCol(Math.pow(v, 1.6));
+    col[y * 4] = q[0]; col[y * 4 + 1] = q[1]; col[y * 4 + 2] = q[2]; col[y * 4 + 3] = 255;
+  }
+  const g = S.spgC.getContext('2d'); g.drawImage(S.spgC, -1, 0); g.putImageData(new ImageData(col, 1, H), COLS - 1, 0);
+}
+function drawSpg() {
+  const [g, w, h, r] = fit($('spg')), L = 44 * r, Rr = 56 * r, T = 6 * r, B = 20 * r, pw = w - L - Rr, ph = h - T - B, lab = css('--lab');
+  g.fillStyle = css('--scope'); g.fillRect(0, 0, w, h);
+  g.imageSmoothingEnabled = true; g.drawImage(S.spgC, L, T, pw, ph);
+  const R = fRange(), Y = (f) => T + (R - f) / (2 * R) * ph;
+  g.font = (11 * r) + 'px system-ui,sans-serif'; g.fillStyle = lab; g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = r; g.textBaseline = 'middle';
+  const st = [1, 2, 5, 10, 20, 50, 100].find((s) => R / s <= 4) || 100;
+  for (let f = -Math.floor(R / st) * st; f <= R; f += st) { g.beginPath(); g.moveTo(L, Y(f)); g.lineTo(L + pw, Y(f)); g.stroke(); g.textAlign = 'right'; g.fillText((f > 0 ? '+' : '') + f + ' Hz', L - 4 * r, Y(f)); g.textAlign = 'left'; g.fillText(Math.round(S.q.base + f) + ' Hz', L + pw + 12 * r, Y(f)); }
+  const [, pos] = BIN[S.q.n]; g.strokeStyle = css('--cool'); g.lineWidth = 2 * r;
+  pos.forEach((p) => { const y = Y(p * S.q.J); g.beginPath(); g.moveTo(L + pw + 2 * r, y); g.lineTo(L + pw + 9 * r, y); g.stroke(); });
+  g.fillStyle = lab; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText('20 s ago', L, h - 2 * r); g.textAlign = 'right'; g.fillText('now · right: heard pitch', L + pw, h - 2 * r);
+}
+function drawEnv() {
+  const [g, w, h, r] = fit($('env')); g.fillStyle = css('--scope'); g.fillRect(0, 0, w, h);
+  const N = DEC * 20, [re, im] = ringGet(N); let mx = 0.05; const e = new Float32Array(N); for (let i = 0; i < N; i++) { e[i] = Math.hypot(re[i], im[i]); if (e[i] > mx) mx = e[i]; }
+  S.envMax = Math.max(mx, (S.envMax || 0.05) * 0.995); const top = S.envMax * 1.1, Y = (v) => h - 16 * r - v / top * (h - 24 * r);
+  g.fillStyle = css('--trace');
+  for (let x = 0; x < w; x++) { const a = Math.floor(x / w * N), b = Math.max(a + 1, Math.floor((x + 1) / w * N)); let hi = 0; for (let i = a; i < b; i++) if (e[i] > hi) hi = e[i]; g.fillRect(x, Y(hi), 1, Math.max(r, Y(0) - Y(hi))); }
+  g.fillStyle = css('--lab'); g.font = (11 * r) + 'px system-ui,sans-serif'; g.textBaseline = 'bottom'; g.textAlign = 'left'; g.fillText('20 s ago', 4 * r, h - 2 * r); g.textAlign = 'right'; g.fillText('now', w - 4 * r, h - 2 * r);
+}
+function drawInv() {
+  const [g, w, h, r] = fit($('inv')); g.fillStyle = css('--scope'); g.fillRect(0, 0, w, h);
+  const n = S.q.n, th = thresholds(), T = 8 * r, B = 18 * r, mid = T + (h - T - B) / 2, half = (h - T - B) / 2, bw = Math.min(60 * r, (w - 20 * r) / n - 14 * r), lab = css('--lab');
+  g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = r; g.beginPath(); g.moveTo(0, mid); g.lineTo(w, mid); g.stroke();
+  g.font = (11 * r) + 'px system-ui,sans-serif';
+  for (let j = 0; j < n; j++) {
+    const x = (w - n * (bw + 14 * r)) / 2 + j * (bw + 14 * r) + 7 * r, v = S.d[j] == null ? 1 : Math.max(-1, Math.min(1, S.d[j]));
+    g.fillStyle = v >= 0 ? css('--trace') : css('--cool'); g.fillRect(x, v >= 0 ? mid - v * half : mid, bw, Math.abs(v) * half);
+    if (th[j] <= 1) { const y = mid - th[j] * half; g.strokeStyle = '#fff'; g.lineWidth = 2 * r; g.beginPath(); g.moveTo(x - 4 * r, y); g.lineTo(x + bw + 4 * r, y); g.stroke(); }
+    else { g.fillStyle = lab; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText('needs ×' + th[j].toFixed(1), x + bw / 2, 2 * r); }
+    g.fillStyle = lab; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText((BIN[n][1][j] * S.q.J > 0 ? '+' : '') + (BIN[n][1][j] * S.q.J).toFixed(1) + ' Hz', x + bw / 2, h - 2 * r);
+  }
+}
+function drawPort() {
+  const [g, w, h, r] = fit($('port')); g.fillStyle = css('--scope'); g.fillRect(0, 0, w, h);
+  const N = DEC * 2, [re, im] = ringGet(N); let mx = 0.02; for (let i = 0; i < N; i++) mx = Math.max(mx, Math.abs(re[i]), Math.abs(im[i]));
+  S.portMax = Math.max(mx, (S.portMax || 0.02) * 0.99); const sc = (Math.min(w, h) / 2 - 10 * r) / (S.portMax * 1.05), cx = w / 2, cy = h / 2;
+  g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = r; g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, h); g.moveTo(0, cy); g.lineTo(w, cy); g.stroke();
+  g.strokeStyle = css('--trace'); g.lineWidth = 1.2 * r; g.globalAlpha = 0.85; g.beginPath();
+  for (let i = 0; i < N; i++) { const x = cx + re[i] * sc, y = cy - im[i] * sc; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.globalAlpha = 1;
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(cx + re[N - 1] * sc, cy - im[N - 1] * sc, 3 * r, 0, 6.2832); g.fill();
+}
+S.spgC = document.createElement('canvas'); S.spgC.width = COLS; S.spgC.height = 256;
+{ const g = S.spgC.getContext('2d'); g.fillStyle = '#101619'; g.fillRect(0, 0, COLS, 256); }
+let lastCol = 0, lastPill = 0;
+function frame(t) {
+  requestAnimationFrame(frame);
+  const key = S.q.n + ':' + S.q.J; if (S.rangeKey !== key) { S.rangeKey = key; const g = S.spgC.getContext('2d'); g.fillStyle = '#101619'; g.fillRect(0, 0, COLS, 256); }
+  if (S.running && t - lastCol > 100) { lastCol = t; spgColumn(); }
+  if (t - lastPill > 300) { lastPill = t; updatePills(); }
+  drawSpg(); drawEnv(); drawInv(); drawPort();
+}
+
+// ---------- start ----------
+(function init() {
+  const v = +store.get('rs.vol'); if (v >= 0 && v <= 1 && store.get('rs.vol') !== null) S.vol = v;
+  applyPreset(0); syncControls(); scheduleLyap(); requestAnimationFrame(frame);
+})();
+</script>
