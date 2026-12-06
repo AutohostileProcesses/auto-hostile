@@ -57,6 +57,8 @@ for t in $TOOLS; do
   sed -i "s#${LINK[$t]}#$t/#g" "$OUT/index.html"
 done
 sed -i "s#a.target = '_blank'; a.rel = 'noopener'; ##" "$OUT/index.html"
+# on github.io the No-input mixer card comes right after Processes
+sed -i "s#^const LOG = \[#P.splice(1, 0, ...P.splice(P.findIndex((p) => p.id === 'mix'), 1));\n&#" "$OUT/index.html"
 # on github.io the hub is already "on the web": drop the sentence that links to this site
 sed -i 's# Use them here, or on the web at <a href="https://autohostileprocesses.github.io/auto-hostile/">autohostileprocesses.github.io/auto-hostile</a>\.##' "$OUT/index.html"
 
