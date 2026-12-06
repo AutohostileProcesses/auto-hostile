@@ -57,6 +57,10 @@ for t in $TOOLS; do
   sed -i "s#${LINK[$t]}#$t/#g" "$OUT/index.html"
 done
 sed -i "s#a.target = '_blank'; a.rel = 'noopener'; ##" "$OUT/index.html"
+# on github.io the tool pages drop the note that saving only works on the GitHub version (it links to itself)
+for t in $TOOLS; do
+  sed -i '/^<p[^>]*>Saving files (.*only works on the GitHub version.*<\/p>$/d' "$OUT/$t/index.html"
+done
 # on github.io the No-input mixer card comes right after Processes
 sed -i "s#^const LOG = \[#P.splice(1, 0, ...P.splice(P.findIndex((p) => p.id === 'mix'), 1));\n&#" "$OUT/index.html"
 # on github.io the hub is already "on the web": drop the sentence that links to this site
