@@ -35,6 +35,7 @@ summary{cursor:pointer;font-weight:600}
 <p class="brand">Auto_hostile</p>
 <h1>RASER</h1>
 <p class="sub">A nuclear-spin feedback oscillator. Hyperpolarised spins sit inside a tuned coil. Their precession induces a current, the current's field tips more spins into step, and above a threshold the sample starts to sing by itself, with no pulse and no input. Several lines in one coil pull on each other, beat, and can turn chaotic.</p>
+<p style="border-left:3px solid var(--acc);padding:2px 0 2px 10px;margin:4px 0 16px;max-width:70ch;color:var(--ink)">Saving files (WAV, FLAC) when you're not signed in to Claude only works on the GitHub version: <a href="https://autohostileprocesses.github.io/auto-hostile/raser/" target="_blank" rel="noopener" style="color:var(--acc)">autohostileprocesses.github.io/auto-hostile/raser/</a></p>
 <p class="warn">Turn your volume down first. A RASER switching on from silence can jump in level. Protect speakers adds the same protection as every Auto_hostile page: a 30 Hz high-pass, a limiter that holds sustained level to about −16 dBFS RMS, a −3 dBFS ceiling and a half-second fade-in.</p>
 
 <section class="grp" aria-labelledby="h-run">
@@ -438,3 +439,4 @@ function frame(t) {
   applyPreset(0); syncControls(); scheduleLyap(); requestAnimationFrame(frame);
 })();
 </script>
+

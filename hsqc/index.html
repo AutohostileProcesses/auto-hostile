@@ -55,6 +55,7 @@ th{color:var(--mute);font-weight:500}
 <p class="brand">Auto_hostile</p>
 <h1>HSQC sonifier</h1>
 <p class="sub">Turn a 2D ¹H–¹⁵N HSQC into sound from its raw FIDs. Each peak becomes one tone: the pitch is its ¹H shift, and the loudness follows the ¹⁵N signal that the ¹H signal carries from one t₁ increment to the next. <b>Click or tap a peak on the spectrum to choose which peaks you hear.</b></p>
+<p style="border-left:3px solid var(--acc);padding:2px 0 2px 10px;margin:4px 0 16px;max-width:70ch;color:var(--ink)">Saving files (WAV, FLAC) when you're not signed in to Claude only works on the GitHub version: <a href="https://autohostileprocesses.github.io/auto-hostile/hsqc/" target="_blank" rel="noopener" style="color:var(--acc)">autohostileprocesses.github.io/auto-hostile/hsqc/</a></p>
 
 <section class="grp" aria-labelledby="h-data">
 <h2 id="h-data">Spectrum</h2>
@@ -1230,3 +1231,4 @@ window.addEventListener('resize', () => { S.dirty = true; SCS.img = null; });
     .catch((e) => setStatus('Could not load the ubiquitin demo data (' + e.message + '). Reload the page, or open your own fid below.'));
 })();
 </script>
+

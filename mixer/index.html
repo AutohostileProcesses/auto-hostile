@@ -78,6 +78,7 @@ button.fxpick[hidden],.fxcat[hidden]{display:none}
 <main>
 <p class="brand">Auto_hostile</p>
 <h1>No-input mixer</h1>
+<p style="border-left:3px solid var(--acc);padding:2px 0 2px 10px;margin:4px 0 16px;max-width:70ch;color:var(--ink)">Saving files (MP3, WAV, FLAC) when you're not signed in to Claude only works on the GitHub version: <a href="https://autohostileprocesses.github.io/auto-hostile/mixer/" target="_blank" rel="noopener" style="color:var(--acc)">autohostileprocesses.github.io/auto-hostile/mixer/</a></p>
 <div class="notes topnote"><p><b>Author's note:</b> I was fed up with people making some kind of crazy incomprehensible machine out of the no input mixer that only insane noise people use. Here you can experiment with it alongside useful explanation on how you can control it :) WIP</p>
 <p><b>Author's note:</b> It's just a feedback machine for people in need of more adrenaline.</p></div>
 <p class="sub">Signal path: track → track fx knob → fx out → return channel (gain, EQ, saturation) → return fx knob → back into the fx bus. A second return channel can be added, listening to the fx out or to the main mix. Load a track, or run it with nothing in.</p>
@@ -1638,3 +1639,4 @@ function draw(){
 draw();
 if($('pa').open){S.evOn=1;paLoop();}
 </script>
+
