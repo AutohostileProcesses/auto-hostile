@@ -8,21 +8,11 @@
 #   hub/        -> _site/            (the hub is the home page)
 #   <tool>/     -> _site/<tool>/
 #
-# On github.io the hub's links to claude.ai are rewritten to the tool folders.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 OUT=_site
 TOOLS="processes raser hsqc tocsy mixer"
-
-# claude.ai artifact link -> folder on the site
-declare -A LINK=(
-  [processes]="https://claude.ai/artifact/CjJ9h31r71vK1MKGEPHf5P"
-  [raser]="https://claude.ai/artifact/1ZMBgt6EQic1xuJEYNi8SF"
-  [hsqc]="https://claude.ai/artifact/HR5ngiJZmAPYLf3iWsaHA8"
-  [tocsy]="https://claude.ai/artifact/Hn44c7yayUJoAbwugKg1RE"
-  [mixer]="https://claude.ai/artifact/Fqvi9KPNHE6hpiqEc5XwfQ"
-)
 
 HEAD='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>'
 
@@ -52,14 +42,9 @@ rm -rf "$OUT"
 copy_dir hub "$OUT"
 for t in $TOOLS; do copy_dir "$t" "$OUT/$t"; done
 
-# hub links: claude.ai -> folders on this site, opened in the same tab
-for t in $TOOLS; do
-  sed -i "s#${LINK[$t]}#$t/#g" "$OUT/index.html"
-done
-sed -i "s#a.target = '_blank'; a.rel = 'noopener'; ##" "$OUT/index.html"
-# on github.io the tool pages drop the note that saving only works on the GitHub version (it links to itself)
-for t in $TOOLS; do
-  sed -i '/^<p[^>]*>Saving files (.*only works on the GitHub version.*<\/p>$/d' "$OUT/$t/index.html"
+# on github.io the hub and tool pages drop the note that saving only works on the GitHub version (it links to itself)
+for f in "$OUT/index.html" $(for t in $TOOLS; do echo "$OUT/$t/index.html"; done); do
+  sed -i '/^<p[^>]*>Saving files (.*only works on the GitHub version.*<\/p>$/d' "$f"
 done
 # on github.io the No-input mixer card comes right after Processes
 sed -i "s#^const LOG = \[#P.splice(1, 0, ...P.splice(P.findIndex((p) => p.id === 'mix'), 1));\n&#" "$OUT/index.html"

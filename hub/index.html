@@ -42,7 +42,8 @@ ol.find li b{font-weight:600}
 <p class="brand">Auto_hostile</p>
 <h1>Hub</h1>
 <p class="sub">The five sound pages, the engine they share, what changed in each version, and an audit of where the code overlaps.</p>
-<p class="sub">All five are live and open to anyone. Use them here, or on the web at <a href="https://autohostileprocesses.github.io/auto-hostile/">autohostileprocesses.github.io/auto-hostile</a>. The code is at <a href="https://github.com/AutohostileProcesses/auto-hostile">github.com/AutohostileProcesses/auto-hostile</a> (CC BY-NC 4.0).</p>
+<p class="sub">Saving files (MP3, WAV, FLAC) from the tools when you're not signed in to Claude only works on the GitHub version: <a href="https://autohostileprocesses.github.io/auto-hostile/" target="_blank" rel="noopener">autohostileprocesses.github.io/auto-hostile</a></p>
+<p class="sub">All five are live and open to anyone. The code is at <a href="https://github.com/AutohostileProcesses/auto-hostile">github.com/AutohostileProcesses/auto-hostile</a> (CC BY-NC 4.0).</p>
 
 <h2 class="sec" id="projects">Projects</h2>
 <div class="cards" id="cards"></div>
@@ -134,28 +135,29 @@ ol.find li b{font-weight:600}
 'use strict';
 const ENGINE = '1.2.0';
 const P = [
-  { id: 'proc', name: 'Processes', full: 'Auto_hostile_processes', url: 'https://claude.ai/artifact/CjJ9h31r71vK1MKGEPHf5P',
+  { id: 'proc', name: 'Processes', full: 'Auto_hostile/Processes', url: 'https://claude.ai/artifact/CjJ9h31r71vK1MKGEPHf5P',
     what: 'The bare feedback loop: gain, five kinds of filter, one clip stage and a delay, feeding back into itself. Play a track or live input through it, save presets, and record to MP3, WAV or FLAC.',
-    status: 'Working', updated: '2026-12-05', ver: '1796432370-c642', engine: ENGINE,
+    status: 'Working', updated: '2026-12-06', ver: '1796561886-cb93', gh: 'https://autohostileprocesses.github.io/auto-hostile/processes/', engine: ENGINE,
     use: { theme: 1, helpers: 1, fft: 0, filters: 1, audio: 1, wav: 1 }, shape: 'sine' },
+  { id: 'mix', name: 'No-input mixer', full: 'No-input mixer', url: 'https://claude.ai/artifact/Fqvi9KPNHE6hpiqEc5XwfQ',
+    what: 'A UB1202-style mixer feeding back into itself, with three clip stages, 30-band EQs, effects and envelopes. Play a track or live input through it, save presets, and record to MP3, WAV or FLAC.',
+    status: 'Working', updated: '2026-12-06', ver: '1796560149-5487', gh: 'https://autohostileprocesses.github.io/auto-hostile/mixer/', engine: ENGINE,
+    use: { theme: 1, helpers: 1, fft: 0, filters: 0, audio: 1, wav: 1, views: 1 }, shape: 'clip' },
   { id: 'raser', name: 'RASER', full: 'Auto_hostile RASER', url: 'https://claude.ai/artifact/1ZMBgt6EQic1xuJEYNi8SF',
     what: 'A nuclear-spin feedback oscillator. Lines in one coil pull on each other, beat, and can turn chaotic.',
-    status: 'Working', updated: '2026-11-30', ver: '1795995660-14bd', engine: ENGINE,
+    status: 'Working', updated: '2026-12-06', ver: '1796561628-a67f', gh: 'https://autohostileprocesses.github.io/auto-hostile/raser/', engine: ENGINE,
     use: { theme: 1, helpers: 1, fft: 1, filters: 0, audio: 1, wav: 1 }, shape: 'beat' },
   { id: 'hsqc', name: 'HSQC sonifier', full: 'Auto_hostile HSQC sonifier', url: 'https://claude.ai/artifact/HR5ngiJZmAPYLf3iWsaHA8',
     what: 'Turns a 2D ¹H–¹⁵N HSQC into sound from its raw FIDs. Each peak becomes one tone.',
-    status: 'Working', updated: '2026-11-30', ver: '1795995874-431c', engine: ENGINE,
+    status: 'Working', updated: '2026-12-06', ver: '1796561630-15eb', gh: 'https://autohostileprocesses.github.io/auto-hostile/hsqc/', engine: ENGINE,
     use: { theme: 1, helpers: 1, fft: 0, filters: 0, audio: 0, wav: 1, views: 1 }, shape: 'fid' },
   { id: 'tocsy', name: 'TOCSY sonifier', full: 'Auto_hostile TOCSY sonifier', url: 'https://claude.ai/artifact/Hn44c7yayUJoAbwugKg1RE',
     what: 'Every residue of ubiquitin during TOCSY mixing: magnetisation flows from the amide proton into the side chain, and each proton sings at its own chemical shift.',
-    status: 'Working', updated: '2026-11-30', ver: '1796043674-f3ab', engine: ENGINE,
+    status: 'Working', updated: '2026-12-06', ver: '1796561633-3d8d', gh: 'https://autohostileprocesses.github.io/auto-hostile/tocsy/', engine: ENGINE,
     use: { theme: 1, helpers: 1, fft: 1, filters: 0, audio: 0, wav: 1, views: 0 }, shape: 'tocsy' },
-  { id: 'mix', name: 'No-input mixer', full: 'No-input mixer', url: 'https://claude.ai/artifact/Fqvi9KPNHE6hpiqEc5XwfQ',
-    what: 'A UB1202-style mixer feeding back into itself, with three clip stages, 30-band EQs, effects, envelopes and presets.',
-    status: 'Working', updated: '2026-11-30', ver: '1795995655-4360', engine: ENGINE,
-    use: { theme: 1, helpers: 1, fft: 0, filters: 0, audio: 1, wav: 1, views: 1 }, shape: 'clip' },
 ];
 const LOG = [
+  { d: '2026-12-06', w: 'Hub', t: 'The hub and all five tools now say in their first paragraph that saving files (MP3, WAV, FLAC) when you are not signed in to Claude only works on the GitHub version, with the link. Each card below has a link to its GitHub page. Pages republished with only that sentence added: Processes 1796560094-057b, No-input mixer 1796560149-5487, RASER 1796560153-4913, HSQC sonifier 1796560156-3439, TOCSY sonifier 1796560160-420a.' },
   { d: '2026-12-06', w: 'Hub', t: 'All five tools are now public, here and on GitHub Pages (autohostileprocesses.github.io/auto-hostile), with the code on GitHub under CC BY-NC 4.0. The No-input mixer is marked Working. The Processes card now names its live version (1796432370-c642, 5 December).' },
   { d: '2026-12-04', w: 'Processes', t: 'Version 13 (1796420929-57a0): gains a Save FLAC button (24-bit, lossless) and, like the mixer, puts MP3, WAV and FLAC in a zip by itself when Claude refuses the file type. Built on version 12.' },
   { d: '2026-12-04', w: 'Processes', t: 'Version 12 (1796420666-c85e): audio can be played through the loop. Load a track, paste an audio link, capture a browser tab or open a mic; the last two work only where the browser allows them, and Claude\u2019s page frame probably blocks them, as on the mixer. The input joins just after the Gain knob, with one level into the loop and one straight to the output. Presets: named, kept on the device and in your account, export and import, and they never change the volume. Record now saves MP3 (128, 192 or 320 kbps), WAV and the lossless take, with a Pack in a ZIP option. State files are now version 4 and carry the input levels; older ones still load. Version 11 only added the db and user permissions. Built on version 10.' },
@@ -197,8 +199,8 @@ for (const p of P) {
   const ps = document.createElement('span'); ps.className = 'pill'; ps.textContent = p.status; row.appendChild(ps);
   c.querySelector('p').textContent = p.what;
   const dl = c.querySelector('dl');
-  const add = (k, v, link) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; if (link) { const a = document.createElement('a'); a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; a.className = 'open'; a.textContent = v; dd.appendChild(a); } else dd.textContent = v; dl.append(dt, dd); };
-  add('Updated', fmtD(p.updated)); add('Version', p.ver); add('Open', p.full, true);
+  const add = (k, v, href) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; if (href) { const a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.className = 'open'; a.textContent = v; dd.appendChild(a); } else dd.textContent = v; dl.append(dt, dd); };
+  add('Updated', fmtD(p.updated)); add('Version', p.ver); add('Open (Claude artifact)', p.full, p.url); add('GitHub', p.gh.replace('https://', ''), p.gh);
   $('cards').appendChild(c);
 }
 // adoption table
