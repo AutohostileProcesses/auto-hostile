@@ -2,7 +2,7 @@
 
 Sound instruments that run in the browser: feedback loops, a nuclear-spin oscillator and NMR spectra turned into sound. Each tool is a single page with no build step and no server; the audio is made live in your browser.
 
-**Open them:** https://autohostileprocesses.github.io/auto-hostile/
+**Open them:** https://autohostileprocesses.github.io/auto-hostile/ (all five are also public on claude.ai, linked from the hub there: https://claude.ai/artifact/2CzAg4GemWjdPSZBouRS3t)
 
 | Tool | What it is | Page |
 |---|---|---|
@@ -10,7 +10,7 @@ Sound instruments that run in the browser: feedback loops, a nuclear-spin oscill
 | RASER | A nuclear-spin feedback oscillator. Lines in one coil pull on each other, beat, and can turn chaotic. | [raser/](https://autohostileprocesses.github.io/auto-hostile/raser/) |
 | HSQC sonifier | Turns a 2D ¹H–¹⁵N HSQC into sound from its raw FIDs. Each peak becomes one tone. | [hsqc/](https://autohostileprocesses.github.io/auto-hostile/hsqc/) |
 | TOCSY sonifier | Every residue of ubiquitin during TOCSY mixing: magnetisation flows from the amide proton into the side chain, and each proton sings at its own chemical shift. | [tocsy/](https://autohostileprocesses.github.io/auto-hostile/tocsy/) |
-| No-input mixer | A small-format mixer feeding back into itself, with three clip stages, 30-band EQs, effects, envelopes and presets. Work in progress. | [mixer/](https://autohostileprocesses.github.io/auto-hostile/mixer/) |
+| No-input mixer | A small-format mixer feeding back into itself, with three clip stages, 30-band EQs, effects, envelopes and presets. | [mixer/](https://autohostileprocesses.github.io/auto-hostile/mixer/) |
 
 The hub (the home page) shows every tool with its version, what it shares with the engine, and the changelog.
 

@@ -42,6 +42,7 @@ ol.find li b{font-weight:600}
 <p class="brand">Auto_hostile</p>
 <h1>Hub</h1>
 <p class="sub">The five sound pages, the engine they share, what changed in each version, and an audit of where the code overlaps.</p>
+<p class="sub">All five are live and open to anyone. Use them here, or on the web at <a href="https://autohostileprocesses.github.io/auto-hostile/">autohostileprocesses.github.io/auto-hostile</a>. The code is at <a href="https://github.com/AutohostileProcesses/auto-hostile">github.com/AutohostileProcesses/auto-hostile</a> (CC BY-NC 4.0).</p>
 
 <h2 class="sec" id="projects">Projects</h2>
 <div class="cards" id="cards"></div>
@@ -135,7 +136,7 @@ const ENGINE = '1.2.0';
 const P = [
   { id: 'proc', name: 'Processes', full: 'Auto_hostile_processes', url: 'https://claude.ai/artifact/CjJ9h31r71vK1MKGEPHf5P',
     what: 'The bare feedback loop: gain, five kinds of filter, one clip stage and a delay, feeding back into itself. Play a track or live input through it, save presets, and record to MP3, WAV or FLAC.',
-    status: 'Working', updated: '2026-12-04', ver: '1796420929-57a0', engine: ENGINE,
+    status: 'Working', updated: '2026-12-05', ver: '1796432370-c642', engine: ENGINE,
     use: { theme: 1, helpers: 1, fft: 0, filters: 1, audio: 1, wav: 1 }, shape: 'sine' },
   { id: 'raser', name: 'RASER', full: 'Auto_hostile RASER', url: 'https://claude.ai/artifact/1ZMBgt6EQic1xuJEYNi8SF',
     what: 'A nuclear-spin feedback oscillator. Lines in one coil pull on each other, beat, and can turn chaotic.',
@@ -151,10 +152,11 @@ const P = [
     use: { theme: 1, helpers: 1, fft: 1, filters: 0, audio: 0, wav: 1, views: 0 }, shape: 'tocsy' },
   { id: 'mix', name: 'No-input mixer', full: 'No-input mixer', url: 'https://claude.ai/artifact/Fqvi9KPNHE6hpiqEc5XwfQ',
     what: 'A UB1202-style mixer feeding back into itself, with three clip stages, 30-band EQs, effects, envelopes and presets.',
-    status: 'Work in progress', updated: '2026-11-30', ver: '1795995655-4360', engine: ENGINE,
+    status: 'Working', updated: '2026-11-30', ver: '1795995655-4360', engine: ENGINE,
     use: { theme: 1, helpers: 1, fft: 0, filters: 0, audio: 1, wav: 1, views: 1 }, shape: 'clip' },
 ];
 const LOG = [
+  { d: '2026-12-06', w: 'Hub', t: 'All five tools are now public, here and on GitHub Pages (autohostileprocesses.github.io/auto-hostile), with the code on GitHub under CC BY-NC 4.0. The No-input mixer is marked Working. The Processes card now names its live version (1796432370-c642, 5 December).' },
   { d: '2026-12-04', w: 'Processes', t: 'Version 13 (1796420929-57a0): gains a Save FLAC button (24-bit, lossless) and, like the mixer, puts MP3, WAV and FLAC in a zip by itself when Claude refuses the file type. Built on version 12.' },
   { d: '2026-12-04', w: 'Processes', t: 'Version 12 (1796420666-c85e): audio can be played through the loop. Load a track, paste an audio link, capture a browser tab or open a mic; the last two work only where the browser allows them, and Claude\u2019s page frame probably blocks them, as on the mixer. The input joins just after the Gain knob, with one level into the loop and one straight to the output. Presets: named, kept on the device and in your account, export and import, and they never change the volume. Record now saves MP3 (128, 192 or 320 kbps), WAV and the lossless take, with a Pack in a ZIP option. State files are now version 4 and carry the input levels; older ones still load. Version 11 only added the db and user permissions. Built on version 10.' },
   { d: '2026-12-04', w: 'Processes', t: 'Version 10 (1796398696-a489): the delay can sit between whole samples, with Allpass (short loops) or Cubic (echoes and sweeps) and an optional smoothing glide, plus an exact-delay box. Tune to a pitch works out the delay for a note or frequency, counting every filter\u2019s timing, and Fine-tune listens to the loop and nudges it. Whole samples stays the default and is bit-identical to version 9. State files are version 3 and older ones load as whole samples. Built on version 9.' },

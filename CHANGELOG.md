@@ -2,6 +2,10 @@
 
 Newest first. Version ids are the Claude artifact versions. The hub keeps the same list.
 
+## 2026-12-06
+
+- **Hub** (1796559564-a361): all five tools are public, here and on claude.ai. The hub links to this site and the repository, marks the No-input mixer as Working, and its Processes card names the live version (1796432370-c642).
+
 ## 2026-12-05
 
 - **Repository:** first commit on GitHub, with a GitHub Pages build. Taken from the live artifacts: hub 1796421024-59d9, Processes 1796432370-c642, RASER 1795995660-14bd, HSQC sonifier 1795995874-431c, TOCSY sonifier 1796043674-f3ab, No-input mixer 1795995655-4360.
